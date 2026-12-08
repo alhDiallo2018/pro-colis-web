@@ -12,7 +12,7 @@ export type GoogleSession = AuthSession & { status: 'authenticated' }
 export type GoogleStart = GoogleSession | GoogleChallenge
 export type GoogleRegistration = GoogleSession | { status: 'link_required'; identifier: string; email: string }
 
-export async function googleConfiguration(): Promise<{ enabled: boolean; serverClientId: string | null }> {
+export async function googleConfiguration(): Promise<{ enabled: boolean; serverClientId: string | null; webClientId?: string | null }> {
   const { data } = await api.get('/auth/google/config')
   return data
 }

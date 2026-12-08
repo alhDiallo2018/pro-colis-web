@@ -93,11 +93,11 @@ export function GoogleAuth({ onSuccess, onFlowChange, initialRole = 'client' }: 
   }, [run, complete])
 
   useEffect(() => {
-    if (!config.data?.enabled || !config.data.serverClientId || challenge || !host.current) return
+    if (!config.data?.enabled || !config.data.webClientId || challenge || !host.current) return
     let cancelled = false
     let dispose: (() => void) | undefined
     setSdkError(false); setSdkReady(false)
-    void renderGoogleButton(host.current, config.data.serverClientId, credential).then(cleanup => {
+    void renderGoogleButton(host.current, config.data.webClientId, credential).then(cleanup => {
       if (cancelled) cleanup()
       else { dispose = cleanup; setSdkReady(true) }
     }).catch(() => { if (!cancelled) setSdkError(true) })
