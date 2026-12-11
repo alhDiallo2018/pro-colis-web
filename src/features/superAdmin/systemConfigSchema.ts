@@ -25,6 +25,7 @@ export type FieldKind =
   | 'json'
   | 'select'
   | 'string-array'
+  | 'help-guides'
 
 export interface FieldDef {
   /** Clé complète telle qu'elle existe en DB (`timings.parcelStatusPollMs`). */
@@ -334,7 +335,7 @@ const SUPPORT: SectionDef = {
     { key: 'legal.technicalDirectorEmail', label: 'Email du directeur technique', kind: 'text' },
     { key: 'help.topics', label: 'Thèmes d\'aide', kind: 'json', description: 'Liste [{ icon, title }]' },
     { key: 'help.faqs', label: 'FAQ', kind: 'json', description: 'Liste [{ question, answer }]' },
-    { key: 'help.guides', label: 'Guides audio', kind: 'json', description: 'Liste [{ id, language, title, text, audioUrl, published }]' },
+    { key: 'help.guides', label: 'Guides audio', kind: 'help-guides' },
   ],
 }
 

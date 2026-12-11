@@ -55,6 +55,14 @@ export const uploadParcelAudio = (
   requestId?: string,
 ) => uploadParcelMedia("audio", file, filename, parcelId, requestId);
 
+/** Upload an audio file for help guides (super_admin only); returns its relative URL. */
+export async function uploadHelpAudio(file: File): Promise<string> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  const { data } = await api.post('/upload/help-audio', form)
+  return data.url as string
+}
+
 /** Upload a standalone audio clip (e.g. a chat voice message); returns its URL. */
 export async function uploadChatAudio(
   file: Blob | string,

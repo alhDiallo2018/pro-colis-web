@@ -32,6 +32,7 @@ import {
   type FieldDef,
   type SectionDef,
 } from './systemConfigSchema'
+import { HelpGuidesEditor } from './HelpGuidesEditor'
 import { ApiError } from '@/lib/api/client'
 
 type ToastMsg = { tone: 'success' | 'error' | 'info'; text: string } | null
@@ -155,6 +156,10 @@ function FieldInput({ field, value, error, onChange }: FieldInputProps) {
           help={field.description}
           error={error}
         />
+      )
+    case 'help-guides':
+      return (
+        <HelpGuidesEditor value={value} onChange={onChange} error={error} />
       )
     case 'json':
       return (
