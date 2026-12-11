@@ -11,7 +11,7 @@ import { renderGoogleButton } from './googleIdentity'
 import { useAuthStore } from '@/store/auth'
 import type { User } from '@/lib/api/types'
 
-vi.mock('@/lib/api/googleAuth', () => ({ googleConfiguration: vi.fn(), startGoogle: vi.fn(), linkGoogle: vi.fn(), sendGoogleOtp: vi.fn(), registerGoogle: vi.fn() }))
+vi.mock('@/lib/api/googleAuth', () => ({ googleConfiguration: vi.fn(), startGoogle: vi.fn(), linkGoogle: vi.fn(), sendGoogleOtp: vi.fn(), sendGoogleEmailOtp: vi.fn(), registerGoogle: vi.fn() }))
 vi.mock('./googleIdentity', () => ({ renderGoogleButton: vi.fn() }))
 vi.mock('@/features/pwa/context', () => ({ isAppleMobile: vi.fn(), isStandalone: vi.fn() }))
 

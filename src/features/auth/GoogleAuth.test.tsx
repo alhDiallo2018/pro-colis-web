@@ -12,7 +12,7 @@ import { useAuthStore } from '@/store/auth'
 import { ApiError } from '@/lib/api/client'
 import type { User } from '@/lib/api/types'
 
-vi.mock('@/lib/api/googleAuth', () => ({ googleConfiguration: vi.fn(), startGoogle: vi.fn(), linkGoogle: vi.fn(), sendGoogleOtp: vi.fn(), registerGoogle: vi.fn() }))
+vi.mock('@/lib/api/googleAuth', () => ({ googleConfiguration: vi.fn(), startGoogle: vi.fn(), linkGoogle: vi.fn(), sendGoogleOtp: vi.fn(), sendGoogleEmailOtp: vi.fn(), registerGoogle: vi.fn() }))
 vi.mock('./googleIdentity', () => ({ renderGoogleButton: vi.fn() }))
 const session: google.GoogleSession = { status: 'authenticated', user: { id: 'google-user', role: 'client' } as User, accessToken: 'access', refreshToken: 'refresh' }
 const challenge = (): google.GoogleChallenge => ({ status: 'profile_required', challengeToken: 'a'.repeat(64), email: 'client@example.com', fullName: 'Aïcha Test', expiresAt: new Date(Date.now() + 600000).toISOString() })
@@ -40,7 +40,7 @@ beforeEach(() => {
     host.appendChild(button)
     return () => host.replaceChildren()
   })
-  vi.mocked(google.sendGoogleOtp).mockResolvedValue({ sent: true, retryAfterSeconds: 60 })
+  vi.mocked(google.sendGoogleEmailOtp).mockResolvedValue({ sent: true, retryAfterSeconds: 60 })
   vi.mocked(google.registerGoogle).mockResolvedValue(session)
   vi.mocked(google.linkGoogle).mockResolvedValue(session)
 })
@@ -66,9 +66,9 @@ it('demande le PIN existant pour associer Google, sans inscription automatique',
 async function fillProfile() {
   const user = userEvent.setup()
   await user.type(screen.getByLabelText('Téléphone avec indicatif'), '771234567')
-  await user.click(screen.getByRole('button', { name: 'Recevoir le code SMS' }))
-  await screen.findByText('Code envoyé au +221771234567.')
-  await user.type(screen.getByLabelText('Code reçu par SMS'), '654321')
+  await user.click(screen.getByRole('button', { name: 'Recevoir le code par email' }))
+  await screen.findByText('Code envoyé à client@example.com.')
+  await user.type(screen.getByLabelText('Code reçu par email'), '654321')
   await user.type(screen.getByLabelText('Créer un PIN à 6 chiffres'), '123456')
   await user.click(screen.getByRole('checkbox'))
   return user
@@ -85,7 +85,7 @@ it('invalide le code local quand le telephone change et respecte le delai de ren
   open(); await identify(); const user = await fillProfile()
   expect(screen.getByRole('button', { name: /Renvoyer dans/ })).toBeDisabled()
   await user.type(screen.getByLabelText('Téléphone avec indicatif'), '8')
-  expect(screen.getByLabelText('Code reçu par SMS')).toHaveValue('')
+  expect(screen.getByLabelText('Code reçu par email')).toHaveValue('')
   expect(screen.getByRole('button', { name: 'Créer mon compte avec Google' })).toBeDisabled()
 })
 it('bascule vers le PIN existant si le numero appartient deja a un compte', async () => {
@@ -96,12 +96,12 @@ it('bascule vers le PIN existant si le numero appartient deja a un compte', asyn
   expect(screen.getByLabelText('Email ou téléphone du compte existant')).toHaveValue('+221771234567')
   expect(useAuthStore.getState().accessToken).toBeNull()
 })
-it('affiche une panne SMS sans permettre de terminer le profil', async () => {
-  vi.mocked(google.sendGoogleOtp).mockRejectedValue(new ApiError('Envoi du SMS impossible.', 'OTP_DELIVERY_UNAVAILABLE', 503))
+it('affiche une panne email sans permettre de terminer le profil', async () => {
+  vi.mocked(google.sendGoogleEmailOtp).mockRejectedValue(new ApiError("Envoi de l'email impossible.", 'OTP_DELIVERY_UNAVAILABLE', 503))
   open(); await identify()
   fireEvent.change(screen.getByLabelText('Téléphone avec indicatif'), { target: { value: '+221771234567' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Recevoir le code SMS' }))
-  await screen.findByText('Envoi du SMS impossible.')
+  fireEvent.click(screen.getByRole('button', { name: 'Recevoir le code par email' }))
+  await screen.findByText("Envoi de l'email impossible.")
   expect(screen.getByRole('button', { name: 'Créer mon compte avec Google' })).toBeDisabled()
 })
 it('ne charge aucun SDK quand Google est desactive', async () => {

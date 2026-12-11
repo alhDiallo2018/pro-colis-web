@@ -29,6 +29,10 @@ export async function sendGoogleOtp(payload: { challengeToken: string; phone: st
   const { data } = await api.post('/auth/google/phone-otp', payload)
   return data
 }
+export async function sendGoogleEmailOtp(payload: { challengeToken: string; phone: string }): Promise<{ sent: boolean; retryAfterSeconds: number }> {
+  const { data } = await api.post('/auth/google/email-otp', payload)
+  return data
+}
 export async function registerGoogle(payload: {
   challengeToken: string; phone: string; otpCode: string; fullName: string
   pin: string; role: 'client' | 'driver'; acceptedTerms: true

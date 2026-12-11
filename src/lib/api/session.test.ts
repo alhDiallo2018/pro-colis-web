@@ -151,7 +151,7 @@ it('relit les jetons de lautre onglet apres acquisition du verrou navigateur', a
   expect(store.getState().refreshToken).toBe('refresh-other-tab')
 })
 
-it.each(['/auth/google', '/auth/google/link', '/auth/google/phone-otp', '/auth/google/register'])('une erreur Google sur %s ne renouvelle pas la session existante', async url => {
+it.each(['/auth/google', '/auth/google/link', '/auth/google/phone-otp', '/auth/google/email-otp', '/auth/google/register'])('une erreur Google sur %s ne renouvelle pas la session existante', async url => {
   const requests: string[] = []
   transport = async config => {
     requests.push(config.url!)

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Input, SegmentedControl, Toast } from '@/ds'
 import { ApiError } from '@/lib/api/client'
-import { googleConfiguration, startGoogle, linkGoogle, sendGoogleOtp, registerGoogle, type GoogleChallenge, type GoogleSession } from '@/lib/api/googleAuth'
+import { googleConfiguration, startGoogle, linkGoogle, sendGoogleEmailOtp, registerGoogle, type GoogleChallenge, type GoogleSession } from '@/lib/api/googleAuth'
 import { useAuthStore } from '@/store/auth'
 import type { AuthSession } from '@/lib/api/types'
 import { isAppleMobile, isStandalone } from '@/features/pwa/context'
@@ -188,13 +188,13 @@ export function GoogleAuth({ onSuccess, onFlowChange, initialRole = 'client', re
         <Input label="Téléphone avec indicatif" type="tel" autoComplete="tel" placeholder="+221771234567" value={phone} disabled={locked}
           onChange={event => { setPhone(event.target.value.replace(/[\s().-]/g, '')); setOtp('') }} />
         <Button type="button" disabled={locked || !phoneValid || cooldown > 0} onClick={() => {
-          void run(() => sendGoogleOtp({ challengeToken: challenge.challengeToken, phone }), result => {
-            if (!result.sent) { setError('Le SMS n’a pas pu être envoyé.'); return }
+          void run(() => sendGoogleEmailOtp({ challengeToken: challenge.challengeToken, phone }), result => {
+            if (!result.sent) { setError("L’email n’a pas pu être envoyé."); return }
             setSentPhone(phone); setOtp(''); setNow(Date.now()); setRetryAt(Date.now() + result.retryAfterSeconds * 1000)
           })
-        }}>{cooldown > 0 ? `Renvoyer dans ${cooldown} s` : sentPhone ? 'Renvoyer le code SMS' : 'Recevoir le code SMS'}</Button>
-        {sentPhone && <p role="status">Code envoyé au {sentPhone}.</p>}
-        <Input label="Code reçu par SMS" inputMode="numeric" autoComplete="one-time-code" value={otp} disabled={locked || sentPhone !== phone} onChange={event => setOtp(digits(event.target.value))} />
+        }}>{cooldown > 0 ? `Renvoyer dans ${cooldown} s` : sentPhone ? 'Renvoyer le code par email' : 'Recevoir le code par email'}</Button>
+        {sentPhone && <p role="status">Code envoyé à {challenge.email}.</p>}
+        <Input label="Code reçu par email" inputMode="numeric" autoComplete="one-time-code" value={otp} disabled={locked || sentPhone !== phone} onChange={event => setOtp(digits(event.target.value))} />
       </>}
       <Input label={view === 'link' ? 'PIN du compte existant' : 'Créer un PIN à 6 chiffres'} type="password" inputMode="numeric"
         autoComplete={view === 'link' ? 'current-password' : 'new-password'} value={pin} disabled={locked} onChange={event => setPin(digits(event.target.value))} />
