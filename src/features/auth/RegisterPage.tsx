@@ -4,7 +4,7 @@ import { Button, Checkbox, Input, SegmentedControl, Toast } from '@/ds'
 import { GoogleAuth } from './GoogleAuth'
 import { AuthShell } from './AuthShell'
 import { useRegister } from './useAuth'
-import { loginDestination } from '@/routes/login-destination'
+import { loginDestination, extractReturnPath } from '@/routes/login-destination'
 import { ApiError } from '@/lib/api/client'
 import type { Role } from '@/lib/api/types'
 import { LocationInput } from '@/components/LocationInput'
@@ -92,6 +92,7 @@ export function RegisterPage() {
         onFlowChange={setGoogleActive}
         initialRole={role === 'driver' ? 'driver' : 'client'}
         onSuccess={session => navigate(loginDestination(location.state, session.user.role), { replace: true })}
+        returnPath={extractReturnPath(location.state)}
       />
 
       {!googleActive && (

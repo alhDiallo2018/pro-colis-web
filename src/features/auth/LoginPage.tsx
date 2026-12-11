@@ -4,7 +4,7 @@ import { Button, Input, Toast } from '@/ds'
 import { GoogleAuth } from './GoogleAuth'
 import { AuthShell } from './AuthShell'
 import { useLogin } from './useAuth'
-import { loginDestination } from '@/routes/login-destination'
+import { loginDestination, extractReturnPath } from '@/routes/login-destination'
 import type { AuthSession } from '@/lib/api/types'
 import { ApiError } from '@/lib/api/client'
 
@@ -69,7 +69,7 @@ export function LoginPage() {
         </p>
       </div>
 
-      <GoogleAuth onSuccess={onLoginSuccess} onFlowChange={setGoogleActive} />
+      <GoogleAuth onSuccess={onLoginSuccess} onFlowChange={setGoogleActive} returnPath={extractReturnPath(location.state)} />
 
       {!googleActive && (
         <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>

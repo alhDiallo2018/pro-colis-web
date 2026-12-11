@@ -11,6 +11,7 @@ export interface GoogleChallenge {
 export type GoogleSession = AuthSession & { status: 'authenticated' }
 export type GoogleStart = GoogleSession | GoogleChallenge
 export type GoogleRegistration = GoogleSession | { status: 'link_required'; identifier: string; email: string }
+export type GoogleReturnResult = GoogleSession | GoogleChallenge
 
 export async function googleConfiguration(): Promise<{ enabled: boolean; serverClientId: string | null; webClientId?: string | null }> {
   const { data } = await api.get('/auth/google/config')
@@ -33,5 +34,9 @@ export async function registerGoogle(payload: {
   pin: string; role: 'client' | 'driver'; acceptedTerms: true
 }): Promise<GoogleRegistration> {
   const { data } = await api.post('/auth/google/register', payload)
+  return data
+}
+export async function redeemGoogleReturnCode(code: string): Promise<GoogleReturnResult> {
+  const { data } = await api.post('/auth/google/redeem', { code })
   return data
 }

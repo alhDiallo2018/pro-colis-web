@@ -5,22 +5,41 @@ import { ApiError } from '@/lib/api/client'
 import { googleConfiguration, startGoogle, linkGoogle, sendGoogleOtp, registerGoogle, type GoogleChallenge, type GoogleSession } from '@/lib/api/googleAuth'
 import { useAuthStore } from '@/store/auth'
 import type { AuthSession } from '@/lib/api/types'
+import { isAppleMobile, isStandalone } from '@/features/pwa/context'
 import { renderGoogleButton } from './googleIdentity'
 import './google-auth.css'
+
+// URL de callback enregistrée dans GCP — doit correspondre exactement à l'URI autorisée.
+const LOGIN_URI = 'https://sendprocolis.com/api/v1/auth/google/callback'
+const GIS_RETURN_KEY = 'gis-return'
+
+function safeReturnPath(raw?: string): string {
+  if (!raw || typeof raw !== 'string') return '/app'
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')
+    || [...raw].some(c => c.charCodeAt(0) <= 32)
+    || ['/login', '/register', '/pin-oublie', '/google-return'].some(p => raw === p || raw.startsWith(p + '/'))) return '/app'
+  return raw
+}
 
 interface Props {
   onSuccess: (session: AuthSession) => void
   onFlowChange: (active: boolean) => void
   initialRole?: 'client' | 'driver'
+  /** Destination à restaurer après le retour Google (flux redirect iOS uniquement). */
+  returnPath?: string
 }
 const digits = (value: string) => value.replace(/\D/g, '').slice(0, 6)
 
-export function GoogleAuth({ onSuccess, onFlowChange, initialRole = 'client' }: Props) {
+export function GoogleAuth({ onSuccess, onFlowChange, initialRole = 'client', returnPath }: Props) {
+  // Détection effectuée une seule fois à l'instanciation.
+  const iosStandalone = useRef(isAppleMobile() && isStandalone()).current
+  // Challenge issu du flux redirect : lu depuis le store au premier montage.
+  const pendingInit = useRef(useAuthStore.getState().pendingGoogleChallenge)
   const config = useQuery({ queryKey: ['auth', 'google-config'], queryFn: googleConfiguration, retry: false, staleTime: 60000 })
-  const [challenge, setChallenge] = useState<GoogleChallenge | null>(null)
-  const [view, setView] = useState<'link' | 'profile'>('profile')
-  const [identifier, setIdentifier] = useState('')
-  const [fullName, setFullName] = useState('')
+  const [challenge, setChallenge] = useState<GoogleChallenge | null>(pendingInit.current)
+  const [view, setView] = useState<'link' | 'profile'>(pendingInit.current?.status === 'link_required' ? 'link' : 'profile')
+  const [identifier, setIdentifier] = useState(pendingInit.current?.email ?? '')
+  const [fullName, setFullName] = useState(pendingInit.current?.fullName ?? '')
   const [phone, setPhone] = useState('+221')
   const [sentPhone, setSentPhone] = useState('')
   const [otp, setOtp] = useState('')
@@ -50,6 +69,15 @@ export function GoogleAuth({ onSuccess, onFlowChange, initialRole = 'client' }: 
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [challenge])
+  // Consomme le challenge en attente et nettoie le store. Le ref survit au
+  // cycle Strict Mode, donc le store n'est lu qu'une seule fois.
+  useEffect(() => {
+    if (pendingInit.current) {
+      useAuthStore.getState().setPendingGoogleChallenge(null)
+      pendingInit.current = null
+      flowChanged.current(true)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const reset = useCallback(() => {
     generation.current++
     flight.current = false
@@ -94,15 +122,21 @@ export function GoogleAuth({ onSuccess, onFlowChange, initialRole = 'client' }: 
 
   useEffect(() => {
     if (!config.data?.enabled || !config.data.webClientId || challenge || !host.current) return
+    // En mode redirect iOS, sauvegarder la destination avant que le navigateur
+    // ne quitte la page — sessionStorage survit à la navigation externe.
+    if (iosStandalone) {
+      try { sessionStorage.setItem(GIS_RETURN_KEY, safeReturnPath(returnPath)) } catch { /* mode privé */ }
+    }
     let cancelled = false
     let dispose: (() => void) | undefined
     setSdkError(false); setSdkReady(false)
-    void renderGoogleButton(host.current, config.data.webClientId, credential).then(cleanup => {
+    const opts = iosStandalone ? { uxMode: 'redirect' as const, loginUri: LOGIN_URI } : undefined
+    void renderGoogleButton(host.current, config.data.webClientId, credential, opts).then(cleanup => {
       if (cancelled) cleanup()
       else { dispose = cleanup; setSdkReady(true) }
     }).catch(() => { if (!cancelled) setSdkError(true) })
     return () => { cancelled = true; dispose?.() }
-  }, [config.data, challenge, credential, attempt])
+  }, [config.data, challenge, credential, attempt, iosStandalone, returnPath])
 
   const expired = challenge ? now >= new Date(challenge.expiresAt).getTime() : false
   const locked = busy || expired

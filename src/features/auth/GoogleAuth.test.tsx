@@ -33,7 +33,7 @@ async function identify(result: google.GoogleStart = challenge()) {
 beforeEach(() => {
   vi.resetAllMocks()
   useAuthStore.getState().clearSession()
-  vi.mocked(google.googleConfiguration).mockResolvedValue({ enabled: true, serverClientId: 'test.apps.googleusercontent.com' })
+  vi.mocked(google.googleConfiguration).mockResolvedValue({ enabled: true, serverClientId: 'test.apps.googleusercontent.com', webClientId: 'web-test.apps.googleusercontent.com' })
   vi.mocked(renderGoogleButton).mockImplementation(async (host, _id, callback) => {
     receive = callback
     const button = document.createElement('button'); button.textContent = 'Continuer avec Google'

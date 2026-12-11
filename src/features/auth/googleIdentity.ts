@@ -3,13 +3,26 @@
  */
 import { getTimings } from '@/lib/usePublicConfig'
 
+interface GisConfig {
+  client_id: string
+  auto_select: boolean
+  ux_mode: 'popup' | 'redirect'
+  callback?: (response: { credential: string }) => void
+  login_uri?: string
+}
 interface IdentitySdk {
-  initialize: (config: { client_id: string; callback: (response: { credential: string }) => void; auto_select: boolean; ux_mode: 'popup' }) => void
+  initialize: (config: GisConfig) => void
   renderButton: (element: HTMLElement, config: { type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; shape: 'rectangular'; locale: string; width: number }) => void
 }
+export interface GoogleButtonOptions {
+  uxMode: 'redirect'
+  loginUri: string
+}
+
 const identity = () => (window as unknown as { google?: { accounts?: { id?: IdentitySdk } } }).google?.accounts?.id
 let loading: Promise<IdentitySdk> | undefined
-let initializedClient: string | undefined
+// Clé composite clientId::uxMode — ré-initialise GIS si le mode change.
+let initializedKey: string | undefined
 let receiver: { token: symbol; callback: (credential: string) => void } | undefined
 const owners = new WeakMap<HTMLElement, symbol>()
 
@@ -38,18 +51,24 @@ function loadIdentity(): Promise<IdentitySdk> {
   return loading
 }
 
-export async function renderGoogleButton(element: HTMLElement, clientId: string, onCredential: (credential: string) => void) {
+export async function renderGoogleButton(element: HTMLElement, clientId: string, onCredential: (credential: string) => void, options?: GoogleButtonOptions) {
   const sdk = await loadIdentity()
   // Une page quittee pendant le chargement ne peut pas recuperer la prochaine
-  // connexion. GIS est initialise une seule fois par client, meme dans la SPA.
+  // connexion. GIS est initialise une seule fois par couple (clientId, uxMode).
   if (!element.isConnected) return () => {}
-  if (initializedClient !== clientId) {
-    sdk.initialize({ client_id: clientId, auto_select: false, ux_mode: 'popup',
-      callback: response => { if (response.credential) receiver?.callback(response.credential) } })
-    initializedClient = clientId
+  const uxMode = options?.uxMode ?? 'popup'
+  const key = `${clientId}::${uxMode}`
+  if (initializedKey !== key) {
+    if (uxMode === 'redirect') {
+      sdk.initialize({ client_id: clientId, auto_select: false, ux_mode: 'redirect', login_uri: options!.loginUri })
+    } else {
+      sdk.initialize({ client_id: clientId, auto_select: false, ux_mode: 'popup',
+        callback: response => { if (response.credential) receiver?.callback(response.credential) } })
+    }
+    initializedKey = key
   }
   const token = Symbol()
-  receiver = { token, callback: onCredential }
+  if (uxMode !== 'redirect') receiver = { token, callback: onCredential }
   owners.set(element, token)
   sdk.renderButton(element, { type: 'standard', theme: 'outline', size: 'large',
     text: 'continue_with', shape: 'rectangular', locale: 'fr',

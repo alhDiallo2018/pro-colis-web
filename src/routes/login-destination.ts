@@ -1,6 +1,23 @@
 import type { Role } from '@/lib/api/types'
 import { homeForRole } from './paths'
 
+/** Extrait le chemin de retour depuis location.state pour le flux redirect Google.
+ * Retourne '/app' en cas d'absence ou de valeur invalide.
+ */
+export function extractReturnPath(state: unknown): string {
+  if (!state || typeof state !== 'object') return '/app'
+  const st = state as Record<string, unknown>
+  const from = st.from
+  if (!from || typeof from !== 'object') return '/app'
+  const f = from as Record<string, unknown>
+  if (typeof f.pathname !== 'string') return '/app'
+  const p = f.pathname
+  if (!p.startsWith('/') || p.startsWith('//') || p.includes('\\')
+    || [...p].some(c => c.charCodeAt(0) <= 32)
+    || ['/login', '/register', '/pin-oublie', '/google-return'].some(a => p === a || p.startsWith(a + '/'))) return '/app'
+  return p
+}
+
 /** Retrouve la page protegee demandee, sans accepter de redirection externe. */
 export function loginDestination(state: unknown, role: Role): string {
   const fallback = homeForRole(role)
