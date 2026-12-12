@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react'
 import { Button, Card, Input, Textarea, Select, Dialog, Toast, Badge, Switch } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
+import { HelpGuidesEditor } from './HelpGuidesEditor'
 import {
   useCommissionConfig,
   useUpdateCommissionConfig,
@@ -614,6 +615,16 @@ function SystemConfigPanel() {
       return <Switch key={field.key} label={field.label} checked={!!v} onChange={(c) => set(field.key, c)} />
     }
     if (field.type === 'json') {
+      if (field.key === 'help.guides') {
+        return (
+          <div key={field.key} style={{ gridColumn: '1 / -1' }}>
+            <HelpGuidesEditor
+              value={String(v ?? '')}
+              onChange={(next) => set(field.key, next)}
+            />
+          </div>
+        )
+      }
       return (
         <Textarea
           key={field.key}
