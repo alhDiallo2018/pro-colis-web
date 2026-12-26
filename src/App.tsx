@@ -6,6 +6,7 @@ import { RouterProvider } from "react-router-dom";
 import { queryClient } from "@/lib/queryClient";
 import { router } from "@/routes";
 import { SessionBootstrap } from "@/features/auth/SessionBootstrap";
+import { LocationSharingManager } from "@/features/transport/LocationSharingManager";
 import { PwaProvider } from "@/features/pwa/PwaProvider";
 import {
   primeBrandingCache,
@@ -60,6 +61,7 @@ export default function App() {
         <LimitsBootstrap />
         <BrandingBootstrap />
         <OfflineHistoryRecorder />
+        <LocationSharingManager />
         <PageLoadBoundary>
           <Suspense
             fallback={

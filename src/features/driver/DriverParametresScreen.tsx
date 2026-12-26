@@ -6,6 +6,7 @@ import type { DriverStatus } from '@/lib/api/types'
 import { useDriverStatuses } from '@/lib/useReferenceData'
 import { NotificationPreferencesSheet } from '@/components/NotificationPreferences'
 import { SecurityCard } from '@/features/shared/profile/SecurityCard'
+import { JourneySharing } from '@/features/transport/JourneySharing'
 import { DangerZoneCard } from '@/features/shared/profile/DangerZoneCard'
 
 // Fallback cote client : si le referentiel n'est pas (encore) accessible
@@ -69,6 +70,8 @@ export function DriverParametresScreen() {
         />
         {updateStatus.isError && <Toast tone="error" message="Impossible de mettre à jour le statut." style={{ marginTop: 14 }} />}
       </Card>
+
+      <JourneySharing />
 
       <SecurityCard />
 
