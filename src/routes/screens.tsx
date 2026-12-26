@@ -578,3 +578,7 @@ export const GarageParcelDetailPage = lazy(() =>
     default: module.GarageParcelDetailPage,
   })),
 );
+
+export const BusinessScreen = lazy(() => import('@/features/business/BusinessScreen'))
+export const BatchScreen = lazy(() => import('@/features/business/BatchScreen'))
+export const BusinessReviewScreen = lazy(() => import('@/features/business/BusinessReviewScreen'))

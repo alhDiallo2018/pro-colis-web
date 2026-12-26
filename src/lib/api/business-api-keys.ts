@@ -3,7 +3,7 @@ import { api } from './client'
 /**
  * Self-service des clés API pour les expéditeurs professionnels.
  *
- * Toutes les routes passent par `authenticate` seulement : le backend filtre
+ * Seuls les comptes professionnels validés y ont accès : le backend filtre
  * les clés sur `createdById = req.user.id`, donc un expéditeur ne peut voir
  * ni muter les clés d'un autre compte. Le secret en clair n'est renvoyé que
  * lors de la création (`secretOnce`) et après rotation ; on ne le stocke
@@ -62,7 +62,8 @@ export async function createBusinessApiKey(
   payload: CreateBusinessApiKeyPayload,
 ): Promise<BusinessApiKeyWithSecret> {
   const { data } = await api.post('/business-shipper/api-keys', payload)
-  return (data.data?.key ?? data.key) as BusinessApiKeyWithSecret
+  const response = data.data ?? data
+  return { ...response.key, webhookSecretOnce: response.webhookSecretOnce ?? response.key.webhookSecretOnce }
 }
 
 export async function rotateBusinessApiKey(keyId: string): Promise<BusinessApiKeyWithSecret> {
@@ -73,9 +74,10 @@ export async function rotateBusinessApiKey(keyId: string): Promise<BusinessApiKe
 export async function updateBusinessApiKey(
   keyId: string,
   payload: UpdateBusinessApiKeyPayload,
-): Promise<BusinessApiKey> {
+): Promise<BusinessApiKeyWithSecret> {
   const { data } = await api.patch(`/business-shipper/api-keys/${keyId}`, payload)
-  return (data.data?.key ?? data.key) as BusinessApiKey
+  const response = data.data ?? data
+  return { ...response.key, webhookSecretOnce: response.webhookSecretOnce }
 }
 
 export async function deactivateBusinessApiKey(keyId: string): Promise<BusinessApiKey> {

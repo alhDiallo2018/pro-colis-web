@@ -1,3 +1,4 @@
+import { useBusinessProfile } from '@/features/business/profile'
 import { parseShipmentLines } from "./shipmentLines";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -17,6 +18,7 @@ import { useLimits } from "@/lib/usePublicConfig";
 import "./experience.css";
 
 export function WorkspaceScreen() {
+  const professional = useBusinessProfile().data?.profile?.status === 'approved';
   const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: ["shipment-workspace", page],
@@ -96,11 +98,12 @@ export function WorkspaceScreen() {
         </Card>
       )}
       {query.isLoading && <p role="status">Chargement…</p>}
+      {professional && <>
       <Card>
         <h2>Import groupé direct (CSV)</h2>
         <p>
           Importez un fichier CSV pour publier plusieurs colis d&apos;un seul coup.
-          Aucune relecture ligne-par-ligne : le rapport affiche directement les succès et échecs.
+          Choisissez le trajet commun puis vérifiez le résultat de chaque ligne.
         </p>
         <Button icon="upload_file" onClick={() => setBulkOpen(true)}>
           Importer un CSV
@@ -109,8 +112,10 @@ export function WorkspaceScreen() {
           Format : <code>destinataire;téléphone;description;poids(kg);adresse(optionnelle)</code>
         </p>
       </Card>
-      <CsvBulkImportDialog open={bulkOpen} onClose={() => setBulkOpen(false)} />
+      {bulkOpen && <CsvBulkImportDialog open onClose={() => setBulkOpen(false)} />}
+      </>}
       <Card>
+        {professional ? <>
         <h2>Préparer plusieurs colis</h2>
         <p>
           Collez jusqu’à 50 lignes. Chaque colis sera relu dans le formulaire
@@ -207,6 +212,7 @@ export function WorkspaceScreen() {
             </Button>
           </div>
         )}
+        </> : <h2>Mes brouillons</h2>}
         {!!query.data?.drafts.length && (
           <p role="status">
             {query.data.drafts.filter((d) => d.completedParcelId).length} /{" "}

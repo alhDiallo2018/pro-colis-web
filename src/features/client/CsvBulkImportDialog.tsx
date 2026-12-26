@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { Button, Dialog, Icon, Toast } from '@/ds'
-import { ApiError } from '@/lib/api/client'
-import { bulkCreate, create as createParcel, type BulkCreateRowResult, type BulkParcelPayload } from '@/lib/api/parcels'
+import { Button, Dialog, Icon, Toast, Select } from '@/ds'
+import { useZones } from './hooks'
+import { bulkCreate, type BulkCreateRowResult, type BulkParcelPayload } from '@/lib/api/parcels'
 import { queryClient } from '@/lib/queryClient'
 
 interface ParsedRow {
@@ -68,6 +68,12 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
   const [notice, setNotice] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const zones = useZones()
+  const options = (zones.data ?? []).map(zone => ({ value: zone.id, label: zone.name }))
+  const [departure, setDeparture] = useState('')
+  const [arrival, setArrival] = useState('')
+  // Une même ligne garde sa clé en cas de réponse perdue, jusqu'au changement de fichier.
+  const requestIds = useRef(new Map<number, string>())
   const validRows = preview.filter((r) => !r.parseError)
   const invalidCount = preview.length - validRows.length
   const successes = outcomes.filter((o) => o.success).length
@@ -83,8 +89,11 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
 
   const handleFile = async (file: File) => {
     try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('Fichier limité à 2 Mo.')
       const text = await file.text()
       const rows = parseCsv(text)
+      if (rows.length > 200) throw new Error('Maximum 200 lignes par import.')
+      requestIds.current = new Map(rows.map(row => [row.lineNumber, crypto.randomUUID()]))
       setFileName(file.name)
       setPreview(rows)
       setOutcomes([])
@@ -96,10 +105,12 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
   }
 
   const upload = async () => {
-    if (validRows.length === 0 || uploading) return
+    if (!departure || !arrival || arrival === departure || !validRows.length || uploading) return
     setUploading(true)
     setError('')
     const payloads: BulkParcelPayload[] = validRows.map((r) => ({
+      requestId: requestIds.current.get(r.lineNumber)!,
+      departureZoneId: departure, arrivalZoneId: arrival, isFreeForBidding: true,
       receiverName: r.receiverName,
       receiverPhone: r.receiverPhone,
       description: r.description,
@@ -120,32 +131,10 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
       setOutcomes(next)
       setNotice(`${bulk.createdCount} importé(s) · ${bulk.failedCount} échec(s)`)
       void queryClient.invalidateQueries({ queryKey: ['client', 'parcels'] })
+      void queryClient.invalidateQueries({ queryKey: ['business'] })
     } catch (e) {
-      // Fallback séquentiel si endpoint bulk absent (ancienne API)
-      const next: Outcome[] = []
-      const ApiErrorCtor = ApiError
-      for (const row of validRows) {
-        try {
-          await createParcel({
-            senderName: '',
-            senderPhone: '',
-            receiverName: row.receiverName,
-            receiverPhone: row.receiverPhone,
-            description: row.description,
-            weight: row.weightKg,
-            ...(row.receiverAddress ? { receiverAddress: row.receiverAddress } : {}),
-          })
-          next.push({ row, success: true })
-        } catch (err) {
-          const msg = err instanceof ApiErrorCtor ? err.message : err instanceof Error ? err.message : 'Échec'
-          next.push({ row, success: false, message: msg })
-        }
-        setOutcomes([...next])
-      }
-      void queryClient.invalidateQueries({ queryKey: ['client', 'parcels'] })
-      if (next.every((o) => !o.success)) {
-        setError(e instanceof Error ? e.message : 'Import impossible')
-      }
+      // Une erreur réseau ne prouve pas que le serveur n’a rien enregistré.
+      setError(e instanceof Error ? e.message : 'Import impossible. Réessayez sans changer de fichier.')
     } finally {
       setUploading(false)
     }
@@ -165,7 +154,7 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={() => { if (!uploading) onClose() }}
       icon="upload_file"
       iconTone="primary"
       title="Import groupé CSV"
@@ -175,13 +164,17 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
           <Button variant="secondary" onClick={onClose} disabled={uploading}>
             Fermer
           </Button>
-          <Button icon="cloud_upload" disabled={validRows.length === 0 || uploading} loading={uploading} onClick={upload}>
+          <Button icon="cloud_upload" disabled={!departure || !arrival || departure === arrival || !validRows.length || uploading || !!outcomes.length} loading={uploading} onClick={upload}>
             {uploading ? `Import en cours… ${outcomes.length}/${validRows.length}` : `Importer ${validRows.length} colis`}
           </Button>
         </>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
+        <Select label="Zone de départ" value={departure} options={options} disabled={uploading} placeholder="Choisir une zone" onChange={e => setDeparture(e.target.value)} />
+        <Select label="Zone d’arrivée" value={arrival} options={options.filter(o => o.value !== departure)} disabled={uploading} placeholder="Choisir une zone" onChange={e => setArrival(e.target.value)} />
+        {zones.isError && <Button variant="ghost" onClick={() => zones.refetch()}>Recharger les zones</Button>}
+        <p>Les lignes valides seront publiées sur ce trajet et ouvertes aux offres des chauffeurs.</p>
         <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', margin: 0 }}>
           Chaque ligne : <code>destinataire;téléphone;description;poids(kg);adresse(optionnelle)</code>
         </p>

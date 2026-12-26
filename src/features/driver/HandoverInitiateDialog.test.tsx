@@ -11,6 +11,7 @@ vi.mock('@/lib/api/handovers', async () => {
   return {
     ...actual,
     initiateHandover: vi.fn(),
+    findReceivingDriver: vi.fn(),
     listHandovers: vi.fn(),
     cancelHandover: vi.fn(),
     confirmHandover: vi.fn(),
@@ -48,16 +49,16 @@ function mount() {
   )
 }
 
-it("refuse un UUID destinataire mal formé et n'appelle pas l'API", async () => {
+it("refuse un numéro de téléphone mal formé et n'appelle pas l'API", async () => {
   const user = userEvent.setup(); mount()
-  const input = await screen.findByLabelText(/Identifiant du chauffeur destinataire/i)
-  await user.type(input, 'pas-un-uuid')
-  const submit = screen.getByRole('button', { name: /Lancer le transfert/i })
+  const input = await screen.findByLabelText(/Téléphone du chauffeur/i)
+  await user.type(input, 'abc')
+  const submit = screen.getByRole('button', { name: /Rechercher le chauffeur/i })
   expect(submit).toBeDisabled()
   expect(api.initiateHandover).not.toHaveBeenCalled()
 })
 
-it("initie un transfert avec UUID valide et affiche PIN + jeton QR", async () => {
+it("recherche un chauffeur par téléphone et affiche PIN + jeton QR", async () => {
   vi.mocked(api.initiateHandover).mockResolvedValue({
     handover: {
       id: '33333333-3333-4333-8333-333333333333',
@@ -67,8 +68,12 @@ it("initie un transfert avec UUID valide et affiche PIN + jeton QR", async () =>
     pickupPin: '123456', pickupQrToken: 'secret-token-xyz',
   })
   const user = userEvent.setup(); mount()
-  const input = await screen.findByLabelText(/Identifiant du chauffeur destinataire/i)
-  await user.type(input, TARGET_DRIVER)
+  const input = await screen.findByLabelText(/Téléphone du chauffeur/i)
+  vi.mocked(api.findReceivingDriver).mockResolvedValue({ id: TARGET_DRIVER, fullName: 'Moussa Sy' })
+  await user.type(input, '770000001')
+  await user.click(screen.getByRole('button', { name: /Rechercher le chauffeur/i }))
+  expect(await screen.findByText(/Moussa Sy/)).toBeInTheDocument()
+  expect(api.findReceivingDriver).toHaveBeenCalledWith(UUID, '770000001')
   await user.click(screen.getByRole('button', { name: /Lancer le transfert/i }))
   await waitFor(() => expect(api.initiateHandover).toHaveBeenCalledWith(UUID, { toDriverId: TARGET_DRIVER }))
   expect(await screen.findByText('123456')).toBeInTheDocument()

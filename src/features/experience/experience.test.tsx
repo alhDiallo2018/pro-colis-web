@@ -10,6 +10,9 @@ vi.mock('@/lib/api/client', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
 const value: Experience = { trackingNumber:'SP-001',nextAction:{title:'Recevoir le colis',description:'Donnez le code lors de la remise.'},tracking:{lastPositionAt:null,positionFresh:false,estimatedDeliveryAt:null,overdue:true},finance:{agreedPrice:2000,collected:0,parcelPenaltyDue:0,paymentStatus:'pending'},receipts:[],complaints:[],canRepeat:true }
 function setup() {
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}})
+  // useLimits lit aussi la configuration. On l'amorce pour réserver la
+  // réponse simulée du colis à la requête qui affiche ses liens et actions.
+  client.setQueryData(['public', 'config'], {})
   return render(<QueryClientProvider client={client}><MemoryRouter><ParcelExperience parcelId="p1" /></MemoryRouter></QueryClientProvider>)
 }
 describe('outils de livraison', () => {

@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
@@ -11,7 +11,14 @@ import { createHash } from "node:crypto";
 function pwaPlugin(): Plugin {
   return {
     name: "procolis-pwa",
-    apply: "build",
+    transformIndexHtml(html, { server }) {
+      // En développement, Vite renvoie index.html sur les routes API non
+      // relayées. Utiliser le manifeste de secours local et garder celui de
+      // l'API en production, où Caddy relaie cette requête.
+      return server
+        ? html.replace('href="/api/v1/manifest.webmanifest"', 'href="/manifest.webmanifest"')
+        : html;
+    },
     generateBundle(_options, bundle) {
       const source = readFileSync(
         new URL("./pwa/sw.js", import.meta.url),
@@ -131,7 +138,17 @@ function broadcastsPlugin(): Plugin {
 }
 
 // https://vite.dev/config/
+// En prévisualisation, le manifeste reste sur la même origine que le worker.
+// Utiliser le serveur local configuré pour le Web, sans proxy vers la production.
+const apiBase = loadEnv("production", process.cwd(), "VITE_").VITE_API_BASE_URL;
+const previewOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(apiBase || "")
+  ? new URL(apiBase).origin
+  : undefined;
+
 export default defineConfig({
+  preview: {
+    proxy: previewOrigin ? { "/api/v1/manifest.webmanifest": previewOrigin } : {},
+  },
   plugins: [react(), broadcastsPlugin(), pwaPlugin()],
   resolve: {
     alias: {

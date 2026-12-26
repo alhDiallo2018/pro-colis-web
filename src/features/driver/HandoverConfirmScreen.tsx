@@ -1,131 +1,89 @@
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button, Input, Toast } from '@/ds'
-import { ApiError } from '@/lib/api/client'
-import { confirmHandover, type ParcelHandover } from '@/lib/api/handovers'
-
-const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+import { usePwa } from '@/features/pwa/context'
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams, Link } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Card, Input, Toast } from '@/ds'
+import { useAuthStore } from '@/store/auth'
+import { confirmHandover, incomingHandovers, type IncomingHandover } from '@/lib/api/handovers'
+import { TransferScanner } from './TransferScanner'
 
 export function HandoverConfirmScreen() {
-  const qc = useQueryClient()
-  const [parcelId, setParcelId] = useState('')
-  const [handoverId, setHandoverId] = useState('')
-  const [pin, setPin] = useState('')
-  const [qrToken, setQrToken] = useState('')
-  const [success, setSuccess] = useState<ParcelHandover | null>(null)
-  const [error, setError] = useState('')
+  const { online } = usePwa()
+  const [params, setParams] = useSearchParams()
+  const id = params.get('handoverId')
+  const userId = useAuthStore(s => s.user?.id)
+  const [received, setReceived] = useState('')
+  const incoming = useQuery({
+    queryKey: ['handovers', 'incoming', userId], queryFn: incomingHandovers,
+    refetchInterval: 15000, refetchOnMount: 'always', refetchOnWindowFocus: 'always', gcTime: 0,
+  })
+  const rows = incoming.data ?? []
+  const selected = id ? rows.find(row => row.id === id) : rows.length === 1 ? rows[0] : undefined
+  return <div className="cm-detail-page" style={{ maxWidth: 600 }}>
+    <header className="cm-page-head"><div className="cm-page-head-body">
+      <h1>Recevoir un colis</h1>
+      <p className="cm-page-head-sub">Un autre chauffeur vous confie un colis en cours de livraison. Vérifiez le numéro sur le colis avant de confirmer la remise.</p>
+    </div></header>
+    {received && <Card><Toast tone="success" message={'Le colis ' + received + ' rejoint vos missions.'} /><Link to="/driver/missions">Voir mes missions</Link></Card>}
+    {!online && <p role="status">Reconnectez-vous pour vérifier les transferts et confirmer la remise.</p>}
+    {incoming.isLoading && <p role="status">Recherche des transferts…</p>}
+    {incoming.isError && <Toast tone="error" message="Impossible de vérifier les transferts. Vérifiez votre connexion." />}
+    {incoming.isSuccess && !rows.length && !received && <Card>
+      <h2>Aucun colis en attente</h2><p>Le chauffeur qui vous remet le colis doit d’abord sélectionner votre numéro de téléphone depuis ses missions.</p>
+    </Card>}
+    {id && !selected && incoming.isSuccess && !received && <p>Ce transfert n’est plus disponible.</p>}
+    {!received && !selected && rows.map(row => <Button key={row.id} variant="secondary" icon="package_2"
+      onClick={() => setParams({ handoverId: row.id })}>{row.parcel.trackingNumber} · {row.fromDriver.fullName}</Button>)}
+    {online && selected && !received && <Receipt key={selected.id} transfer={selected} onDone={() => {
+      setReceived(selected.parcel.trackingNumber)
+      setParams({}, { replace: true })
+    }} />}
+    {received ? <Button onClick={() => setReceived('')}>Voir les transferts en attente</Button>
+      : selected && rows.length > 1 ? <Button variant="ghost" onClick={() => setParams({})}>Changer de colis</Button>
+        : <Button variant="ghost" icon="refresh" onClick={() => incoming.refetch()}>Actualiser</Button>}
+  </div>
+}
 
-  const mutation = useMutation({
-    mutationFn: () => confirmHandover(parcelId.trim(), handoverId.trim(), { pin: pin.trim(), qrToken: qrToken.trim() }),
-    onSuccess: result => {
-      setSuccess(result)
-      setError('')
-      qc.invalidateQueries({ queryKey: ['driver', 'parcels'] })
-      qc.invalidateQueries({ queryKey: ['handovers'] })
-    },
-    onError: cause => {
-      setError(cause instanceof ApiError ? cause.message : cause instanceof Error ? cause.message : 'Validation impossible')
+// Le composant est recréé à chaque changement de colis pour effacer les deux preuves.
+function Receipt({ transfer, onDone }: { transfer: IncomingHandover; onDone: () => void }) {
+  const qc = useQueryClient()
+  const [scanning, setScanning] = useState(false)
+  const [manual, setManual] = useState(false)
+  const [pin, setPin] = useState('')
+  const [qrToken, setToken] = useState('')
+  // Quitter le scanner dès que la PWA passe à l’arrière-plan, sans perdre le PIN.
+  useEffect(() => {
+    if (!scanning) return
+    const hide = () => { if (document.hidden) setScanning(false) }
+    document.addEventListener('visibilitychange', hide)
+    return () => document.removeEventListener('visibilitychange', hide)
+  }, [scanning])
+  const onRead = useCallback((token: string) => { setToken(token); setScanning(false) }, [])
+  const confirm = useMutation({
+    mutationFn: () => confirmHandover(transfer.parcelId, transfer.id, { pin, qrToken }),
+    retry: false, networkMode: 'always', gcTime: 0,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['driver', 'parcels'] })
+      void qc.invalidateQueries({ queryKey: ['handovers'] })
+      onDone()
     },
   })
-
-  const parcelOk = UUID_REGEX.test(parcelId.trim())
-  const handoverOk = UUID_REGEX.test(handoverId.trim())
-  const pinOk = /^\d{6}$/.test(pin.trim())
-  const qrOk = qrToken.trim().length > 0
-  const canSubmit = parcelOk && handoverOk && pinOk && qrOk && !mutation.isPending
-
-  const reset = () => {
-    setParcelId('')
-    setHandoverId('')
-    setPin('')
-    setQrToken('')
-    setSuccess(null)
-    setError('')
-    mutation.reset()
-  }
-
-  return (
-    <div className="cm-detail-page" style={{ maxWidth: 520 }}>
-      <div className="cm-page-head">
-        <div className="cm-page-head-body">
-          <h1>Recevoir un colis transféré</h1>
-          <p className="cm-page-head-sub">
-            Entrez les identifiants communiqués par le chauffeur sortant pour prendre en
-            charge le colis.
-          </p>
-        </div>
-      </div>
-
-      {success ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <Toast tone="success" message="Transfert validé. Le colis vous est désormais assigné." />
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              padding: 14,
-              borderRadius: 10,
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--surface-card)',
-            }}
-          >
-            <div>
-              <strong>ID du transfert :</strong>{' '}
-              <code style={{ fontFamily: 'var(--font-mono)' }}>{success.id}</code>
-            </div>
-            <div>
-              <strong>Confirmé le :</strong>{' '}
-              {success.confirmedAt ? new Date(success.confirmedAt).toLocaleString() : '—'}
-            </div>
-          </div>
-          <Button variant="secondary" onClick={reset}>
-            Valider un autre transfert
-          </Button>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Input
-            label="Identifiant du colis (UUID)"
-            icon="package_2"
-            mono
-            maxLength={36}
-            value={parcelId}
-            onChange={event => setParcelId(event.target.value.trim())}
-            error={parcelId && !parcelOk ? 'Format UUID invalide' : undefined}
-          />
-          <Input
-            label="Identifiant du transfert (UUID)"
-            icon="swap_horiz"
-            mono
-            maxLength={36}
-            value={handoverId}
-            onChange={event => setHandoverId(event.target.value.trim())}
-            error={handoverId && !handoverOk ? 'Format UUID invalide' : undefined}
-          />
-          <Input
-            label="Code PIN (6 chiffres)"
-            icon="password"
-            inputMode="numeric"
-            maxLength={6}
-            mono
-            value={pin}
-            onChange={event => setPin(event.target.value.replace(/\D/g, ''))}
-            error={pin && !pinOk ? '6 chiffres requis' : undefined}
-          />
-          <Input
-            label="Jeton QR"
-            icon="qr_code_2"
-            mono
-            value={qrToken}
-            onChange={event => setQrToken(event.target.value.trim())}
-          />
-          {error && <Toast tone="error" message={error} />}
-          <Button icon="check" disabled={!canSubmit} loading={mutation.isPending} onClick={() => mutation.mutate()}>
-            Valider la réception
-          </Button>
-        </div>
-      )}
-    </div>
-  )
+  return <Card><div style={{ display: 'grid', gap: 14 }}>
+    <strong>{transfer.parcel.trackingNumber} · {transfer.fromDriver.fullName}</strong>
+    {scanning ? <TransferScanner transfer={transfer} onRead={onRead} onClose={() => setScanning(false)} /> : <>
+      {manual ? <Input label="Code de remplacement du QR" autoComplete="off" value={qrToken}
+        onChange={e => setToken(e.target.value.trim())} maxLength={32} />
+        : qrToken ? <p role="status">QR reconnu pour ce colis.</p> : null}
+      <Button variant="secondary" icon="qr_code_scanner" onClick={() => { setToken(''); setManual(false); setScanning(true) }}>
+        {qrToken ? 'Scanner de nouveau' : 'Scanner le QR du chauffeur'}
+      </Button>
+      {!manual && !qrToken && <Button variant="ghost" onClick={() => setManual(true)}>Saisir le code sans caméra</Button>}
+      <Input label="Code de remise à 6 chiffres" value={pin} inputMode="numeric" autoComplete="off" placeholder="000000"
+        maxLength={6} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} />
+      <small>Demandez ce code au chauffeur. Gardez votre PIN personnel confidentiel.</small>
+      {confirm.error && <Toast tone="error" message={confirm.error.message} />}
+      <Button disabled={confirm.isPending || pin.length !== 6 || !/^[\w-]{32}$/.test(qrToken)}
+        loading={confirm.isPending} onClick={() => confirm.mutate()}>Confirmer la réception du colis</Button>
+    </>}
+  </div></Card>
 }

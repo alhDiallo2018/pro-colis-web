@@ -94,7 +94,8 @@ self.addEventListener('push', (event) => {
       // Un `tag` identique écrase la notification précédente du même type :
       // évite l'empilement quand plusieurs évènements du même parcel tombent
       // en rafale.
-      tag: payload.data?.type || undefined,
+      // Deux transferts en attente doivent rester accessibles séparément.
+      tag: payload.data?.handoverId ? 'handover-' + payload.data.handoverId : payload.data?.type || undefined,
       renotify: false,
       // Phase 6 : la liste des priorités considérées "haute" est pilotée par
       // l'admin (`notifications.highPriorityValues`). Défaut = ['high', 'urgent'].
@@ -146,7 +147,17 @@ self.addEventListener('notificationclose', (event) => {
 
 function resolveNotificationTarget(data) {
   if (!data || typeof data !== 'object') return '/app'
-  if (typeof data.url === 'string' && data.url.startsWith('/')) return data.url
+  // Les transferts sont aussi signalés à l’expéditeur. Le serveur fournit une URL propre à son rôle.
+  if (typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')) {
+    try {
+      const url = new URL(data.url, self.location.origin)
+      if (url.origin === self.location.origin && !url.pathname.startsWith('//')) {
+        return url.pathname + url.search + url.hash
+      }
+    } catch { /* Une URL invalide ne doit pas bloquer les destinations par type. */ }
+  }
+  if (data.type === 'business_requested') return '/admin/professionnels'
+  if (data.type === 'business_approved' || data.type === 'business_rejected') return '/client/professionnel'
   if (data.parcelId) return `/app/parcels/${data.parcelId}`
   if (data.bidId && data.parcelId) return `/app/parcels/${data.parcelId}/bids/${data.bidId}`
   if (data.type === 'message' && data.conversationId) return `/app/chat/${data.conversationId}`

@@ -39,10 +39,13 @@ export async function initiateHandover(
   payload: InitiateHandoverPayload,
 ): Promise<InitiatedHandover> {
   const { data } = await api.post(`/parcels/${parcelId}/handovers`, payload)
+  // La réponse actuelle contient les preuves dans handover. Ne pas les recopier dans l’historique.
+  const source = data.data ?? data
+  const { pickupPin, pickupQrToken, ...handover } = source.handover
   return {
-    handover: data.handover ?? data.data?.handover,
-    pickupPin: data.pickupPin ?? data.data?.pickupPin,
-    pickupQrToken: data.pickupQrToken ?? data.data?.pickupQrToken,
+    handover,
+    pickupPin: pickupPin ?? source.pickupPin,
+    pickupQrToken: pickupQrToken ?? source.pickupQrToken,
   }
 }
 
@@ -82,4 +85,31 @@ export const HANDOVERABLE_PARCEL_STATUSES = ['picked_up', 'in_transit', 'arrived
 export type HandoverableParcelStatus = (typeof HANDOVERABLE_PARCEL_STATUSES)[number]
 export function canHandoverParcel(status: string | null | undefined): status is HandoverableParcelStatus {
   return !!status && (HANDOVERABLE_PARCEL_STATUSES as readonly string[]).includes(status)
+}
+
+export interface IncomingHandover {
+  id: string
+  parcelId: string
+  initiatedAt: string
+  fromDriver: { fullName: string }
+  parcel: { trackingNumber: string }
+}
+
+export async function findReceivingDriver(parcelId: string, phone: string) {
+  const { data } = await api.post<{ driver: { id: string; fullName: string } }>('/driver/handovers/lookup', { parcelId, phone })
+  return data.driver
+}
+
+export async function incomingHandovers() {
+  return (await api.get<{ handovers: IncomingHandover[] }>('/driver/handovers/incoming')).data.handovers
+}
+
+// Le PIN est transmis séparément. Le QR ne valide jamais à lui seul une remise.
+export function readTransferCode(value: string, transfer: Pick<IncomingHandover, 'id' | 'parcelId'>) {
+  try {
+    const code = JSON.parse(value)
+    if (code.v === 1 && code.handoverId === transfer.id && code.parcelId === transfer.parcelId &&
+        typeof code.qrToken === 'string' && /^[\w-]{32}$/.test(code.qrToken)) return code.qrToken as string
+  } catch { /* Un QR étranger ne doit pas modifier le transfert sélectionné. */ }
+  return null
 }

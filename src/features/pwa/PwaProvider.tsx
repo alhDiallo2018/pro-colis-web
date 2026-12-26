@@ -107,7 +107,10 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     const onSwMessage = (event: MessageEvent) => {
       const payload = event.data as { type?: string; target?: string } | null
       if (!payload || payload.type !== 'PUSH_NOTIFICATION_CLICK') return
-      const target = typeof payload.target === 'string' ? payload.target : '/app/notifications'
+      // Les anciens workers restent actifs jusqu’à la mise à jour acceptée.
+      // Revérifier leur destination avant de quitter l’application installée.
+      const target = typeof payload.target === 'string' ? payload.target : '/app'
+      if (!target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return
       if (window.location.pathname + window.location.search !== target) {
         window.location.assign(target)
       }
@@ -148,7 +151,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   }, [updating, waiting])
 
   return (
-    <PwaContext.Provider value={{ installed, appleMobile }}>
+    <PwaContext.Provider value={{ installed, appleMobile, online }}>
       {hasQueryClient && <TimingsBridge />}
       {!online && <div className="pwa-notice" role="status">Vous êtes hors connexion. Votre profil et votre historique sauvegardé restent accessibles depuis le menu. Les opérations et le GPS nécessitent Internet.</div>}
       {waiting && online && (

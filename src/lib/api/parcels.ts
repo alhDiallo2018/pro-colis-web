@@ -106,6 +106,10 @@ export interface BulkCreateResponse {
 }
 
 export interface BulkParcelPayload {
+  requestId: string;
+  departureZoneId: string;
+  arrivalZoneId: string;
+  isFreeForBidding: boolean;
   receiverName: string;
   receiverPhone: string;
   description: string;
@@ -113,10 +117,7 @@ export interface BulkParcelPayload {
   receiverAddress?: string | null;
 }
 
-/**
- * `POST /client/parcels/bulk-create` — ordre préservé. Un 404 doit être
- * traité par l'appelant comme signal de fallback séquentiel.
- */
+/** L’ordre des lignes est conservé pour identifier les erreurs de publication. */
 export async function bulkCreate(parcels: BulkParcelPayload[]): Promise<BulkCreateResponse> {
   const { data } = await api.post("/client/parcels/bulk-create", { parcels });
   const results: BulkCreateRowResult[] = Array.isArray(data?.results)

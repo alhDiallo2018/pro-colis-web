@@ -57,7 +57,7 @@ export const fr: TranslationShape = {
     driverHome: 'Accueil',
     driverFreeParcels: 'Colis à prendre',
     driverMissions: 'Mes missions',
-    driverHandoverReceive: 'Recevoir un transfert',
+    driverHandoverReceive: 'Recevoir un colis',
     driverAnnonces: 'Mes annonces',
     driverRouteImport: 'Importer des trajets',
     driverItinerary: 'Itinéraire',

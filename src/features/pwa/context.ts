@@ -11,5 +11,5 @@ export function isStandalone() {
     || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
-export const PwaContext = createContext({ installed: false, appleMobile: false })
+export const PwaContext = createContext({ installed: false, appleMobile: false, online: true })
 export const usePwa = () => useContext(PwaContext)

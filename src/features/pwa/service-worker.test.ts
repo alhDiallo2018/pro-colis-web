@@ -10,7 +10,7 @@ function worker() {
   const cache = { addAll: vi.fn().mockResolvedValue(undefined), put: vi.fn().mockResolvedValue(undefined), match: vi.fn() }
   const caches = { open: vi.fn().mockResolvedValue(cache), keys: vi.fn().mockResolvedValue(['procolis-v1', 'other-app']), delete: vi.fn().mockResolvedValue(true) }
   const fetch = vi.fn()
-  const self = { location: { origin: 'https://procolis.test' }, addEventListener: (name: string, callback: (event: any) => void) => { listeners[name] = callback }, clients: { claim: vi.fn().mockResolvedValue(undefined) }, skipWaiting: vi.fn().mockResolvedValue(undefined) }
+  const self = { location: { origin: 'https://procolis.test' }, addEventListener: (name: string, callback: (event: any) => void) => { listeners[name] = callback }, clients: { matchAll: vi.fn().mockResolvedValue([]), openWindow: vi.fn(), claim: vi.fn().mockResolvedValue(undefined) }, skipWaiting: vi.fn().mockResolvedValue(undefined) }
   runInNewContext(readFileSync(new URL('../../../pwa/sw.js', import.meta.url), 'utf8'), { self, caches, fetch, URL, Response, console })
   function request(path: string, mode = 'cors', method = 'GET') {
     const event = { request: { url: new URL(path, self.location.origin).href, mode, method }, respondWith: vi.fn(), waitUntil: vi.fn() }
@@ -23,12 +23,26 @@ function worker() {
 describe('service worker SendProColis', () => {
   it('ne prend jamais en charge les API, uploads, paiements POST ou domaines externes', () => {
     const { request, caches } = worker()
-    for (const url of ['/api/v1/auth/me', '/uploads/identity.png', '/collect/faro', 'https://payment.test/test']) {
+    for (const url of ['/api/v1/driver/handovers/incoming', '/api/v1/business-shipper/api-keys', '/api/v1/auth/me', '/uploads/identity.png', '/collect/faro', 'https://payment.test/test']) {
       expect(request(url, 'navigate').respondWith).not.toHaveBeenCalled()
     }
     expect(request('/payment-status.php', 'navigate', 'POST').respondWith).not.toHaveBeenCalled()
     expect(request('/assets/app-123.js?token=secret').respondWith).not.toHaveBeenCalled()
     expect(caches.open).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ type: 'handover_initiated', url: '/driver/handovers/confirmer?handoverId=abc' }, '/driver/handovers/confirmer?handoverId=abc'],
+    [{ type: 'handover_initiated', url: '/client/colis/abc' }, '/client/colis/abc'],
+    [{ type: 'business_approved' }, '/client/professionnel'],
+    [{ type: 'business_rejected', url: '//autre.test/dossier' }, '/client/professionnel'],
+    [{ type: 'business_requested', url: '//[' }, '/admin/professionnels'],
+  ] as const)('ouvre la bonne destination depuis une notification %j', async (data, target) => {
+    const { listeners, self } = worker()
+    const event = { notification: { data, close: vi.fn() }, waitUntil: vi.fn() }
+    listeners.notificationclick(event)
+    await event.waitUntil.mock.calls[0][0]
+    expect(self.clients.openWindow).toHaveBeenCalledWith(target)
   })
 
   it('sert un secours hors connexion même après un accès direct à un écran privé', async () => {

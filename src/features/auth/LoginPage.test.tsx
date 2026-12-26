@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LoginPage } from './LoginPage'
 import { ForgotPinPage } from './ForgotPinPage'
 import { RequireAuth, RequireRole } from '@/routes/guards'
-import { loginDestination } from '@/routes/login-destination'
+import { extractReturnPath, loginDestination } from '@/routes/login-destination'
 import { useAuthStore } from '@/store/auth'
 import { loginWithPin } from '@/lib/api/auth'
 import { ApiError } from '@/lib/api/client'
@@ -123,4 +123,16 @@ it('reverifie les droits si le compte reconnecte a un autre role', async () => {
 
 it.each(['https://example.test', '//example.test', '/\\example.test', '/\n/example.test', '/login', '/register', '/pin-oublie'])('rejette une destination de retour invalide : %j', pathname => {
   expect(loginDestination({ from: { pathname } }, 'super_admin')).toBe('/admin')
+})
+
+it('conserve la section demandée pendant le retour Google et écarte une boucle de connexion', () => {
+  const from = { pathname: '/driver/annonces', search: '?page=2', hash: '#route-import' }
+  expect(extractReturnPath({ from })).toBe('/driver/annonces?page=2#route-import')
+  expect(extractReturnPath({ from: { ...from, pathname: '/google-return' } })).toBe('/app')
+})
+
+it('conserve le transfert précis après reconnexion depuis une notification', () => {
+  const from = { pathname: '/driver/handovers/confirmer', search: '?handoverId=abc' }
+  expect(extractReturnPath({ from })).toBe('/driver/handovers/confirmer?handoverId=abc')
+  expect(loginDestination({ from }, 'driver')).toBe('/driver/handovers/confirmer?handoverId=abc')
 })

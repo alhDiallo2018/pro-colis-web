@@ -1,3 +1,5 @@
+import { usePwa } from '@/features/pwa/context'
+import { api } from '@/lib/api/client'
 import { useState } from 'react'
 import { Badge, Button, Checkbox, Dialog, Input, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -9,6 +11,7 @@ import {
   useCreateBusinessApiKey,
   useRotateBusinessApiKey,
   useDeactivateBusinessApiKey,
+  useUpdateBusinessApiKey,
 } from './hooks'
 import {
   BUSINESS_API_KEY_SCOPES,
@@ -41,6 +44,8 @@ export function ClientApiKeysScreen() {
   const query = useBusinessApiKeys()
   const create = useCreateBusinessApiKey()
   const rotate = useRotateBusinessApiKey()
+  const update = useUpdateBusinessApiKey()
+  const [editing, setEditing] = useState<BusinessApiKey | null>(null)
   const deactivate = useDeactivateBusinessApiKey()
 
   const [createOpen, setCreateOpen] = useState(false)
@@ -48,6 +53,10 @@ export function ClientApiKeysScreen() {
   const [deactivateTarget, setDeactivateTarget] = useState<BusinessApiKey | null>(null)
   const [secretReveal, setSecretReveal] = useState<BusinessApiKeyWithSecret | null>(null)
 
+  const { online } = usePwa()
+  // Une coupure ne doit pas effacer le secret déjà affiché, ni autoriser une
+  // nouvelle rotation hors connexion. Aucune mutation n’est mise en attente.
+  if (!online && !secretReveal) return <p role="status">Reconnectez-vous pour gérer vos clés API.</p>
   const items = query.data ?? []
 
   return (
@@ -56,11 +65,21 @@ export function ClientApiKeysScreen() {
         <div className="cm-page-head-body">
           <h1>Clés API</h1>
           <p className="cm-page-head-sub">
-            Gérez vos accès pour l'intégration serveur-à-serveur. Le secret ne s'affiche qu'une seule fois.
+            Connectez votre boutique ou votre logiciel pour envoyer et suivre vos colis automatiquement. Si vous travaillez depuis cet espace, aucune clé n’est nécessaire.
           </p>
         </div>
       </div>
 
+      <details style={{ overflowWrap: 'anywhere', lineHeight: 1.6 }}>
+        <summary>Guide pour votre développeur</summary>
+        <p>Depuis votre serveur, envoyez la clé complète dans l’en-tête <code>X-Api-Key</code>. Gardez les secrets hors du navigateur et de votre application mobile.</p>
+        <code>{new URL((api.defaults.baseURL || '/api/v1').replace(/\/$/, '') + '/public/business', window.location.origin).href}</code>
+        <ul>
+          <li>Lecture · <code>GET /parcels?page=1</code> (50 colis) et <code>GET /parcels/&#123;id&#125;</code> pour suivre une livraison.</li>
+          <li>Création · <code>GET /zones</code> puis <code>POST /parcels</code> en JSON avec requestId (UUID unique à réutiliser si la requête est relancée), departureZoneId, arrivalZoneId, receiverName, receiverPhone, description, weight (kg) et price (FCFA).</li>
+          <li>Notifications · une URL HTTPS publique reçoit les changements de statut. Vérifiez la signature <code>X-SendProColis-Signature</code> avec le secret du webhook et le corps brut.</li>
+        </ul>
+      </details>
       <Panel
         title="Mes clés"
         action={<Button icon="add" size="sm" onClick={() => setCreateOpen(true)}>Nouvelle clé</Button>}
@@ -79,6 +98,7 @@ export function ClientApiKeysScreen() {
                 key={key.id}
                 keyItem={key}
                 isMobile={isMobile}
+                onEdit={() => { update.reset(); setEditing(key) }}
                 onRotate={() => setRotateTarget(key)}
                 onDeactivate={() => setDeactivateTarget(key)}
               />
@@ -88,9 +108,9 @@ export function ClientApiKeysScreen() {
       </Panel>
 
       {createOpen && (
-        <CreateApiKeyDialog
+        <ApiKeyDialog
           onClose={() => setCreateOpen(false)}
-          onCreate={(payload) =>
+          onSave={(payload) =>
             create.mutate(payload, {
               onSuccess: (key) => {
                 setSecretReveal(key)
@@ -100,6 +120,23 @@ export function ClientApiKeysScreen() {
           }
           pending={create.isPending}
           error={create.isError ? (create.error as Error)?.message : null}
+        />
+      )}
+
+      {editing && (
+        <ApiKeyDialog
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onSave={({ partnerName, scopes, webhookUrl }) =>
+            update.mutate({ keyId: editing.keyId, payload: { partnerName, scopes, webhookUrl: webhookUrl || null } }, {
+              onSuccess: key => {
+                if (key.webhookSecretOnce) setSecretReveal(key)
+                setEditing(null)
+              },
+            })
+          }
+          pending={update.isPending}
+          error={update.error?.message ?? null}
         />
       )}
 
@@ -118,7 +155,7 @@ export function ClientApiKeysScreen() {
                 icon="refresh"
                 loading={rotate.isPending}
                 onClick={() =>
-                  rotate.mutate(rotateTarget.id, {
+                  rotate.mutate(rotateTarget.keyId, {
                     onSuccess: (key) => {
                       setSecretReveal(key)
                       setRotateTarget(null)
@@ -155,7 +192,7 @@ export function ClientApiKeysScreen() {
                 icon="block"
                 loading={deactivate.isPending}
                 onClick={() =>
-                  deactivate.mutate(deactivateTarget.id, {
+                  deactivate.mutate(deactivateTarget.keyId, {
                     onSuccess: () => setDeactivateTarget(null),
                   })
                 }
@@ -177,7 +214,7 @@ export function ClientApiKeysScreen() {
       {secretReveal && (
         <SecretRevealDialog
           revealed={secretReveal}
-          onClose={() => setSecretReveal(null)}
+          onClose={() => { setSecretReveal(null); create.reset(); rotate.reset(); update.reset() }}
         />
       )}
     </div>
@@ -188,11 +225,13 @@ function ApiKeyRow({
   keyItem,
   isMobile,
   onRotate,
+  onEdit,
   onDeactivate,
 }: {
   keyItem: BusinessApiKey
   isMobile: boolean
   onRotate: () => void
+  onEdit: () => void
   onDeactivate: () => void
 }) {
   return (
@@ -217,7 +256,7 @@ function ApiKeyRow({
           <Badge tone={keyItem.active ? 'green' : 'neutral'}>
             {keyItem.active ? 'Active' : 'Désactivée'}
           </Badge>
-          {keyItem.hasWebhookSecret && <Badge tone="teal">Webhook</Badge>}
+          {keyItem.webhookUrl && keyItem.scopes.includes('webhook.receive') && <Badge tone="teal">Webhook</Badge>}
         </div>
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)', marginTop: 4, overflowWrap: 'anywhere' }}>
           {keyItem.keyId}
@@ -230,7 +269,7 @@ function ApiKeyRow({
         <div style={{ fontSize: 11.5, color: 'var(--text-faint)', marginTop: 6 }}>
           Créée le {formatDateTime(keyItem.createdAt) ?? '—'}
           {keyItem.lastUsedAt ? <> · Dernier appel {formatDateTime(keyItem.lastUsedAt)}</> : null}
-          {keyItem.rotatedAt ? <> · Pivotée le {formatDateTime(keyItem.rotatedAt)}</> : null}
+          {keyItem.rotatedAt ? <> · Renouvelée le {formatDateTime(keyItem.rotatedAt)}</> : null}
         </div>
         {keyItem.webhookUrl && (
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, overflowWrap: 'anywhere' }}>
@@ -241,6 +280,7 @@ function ApiKeyRow({
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         {keyItem.active && (
           <>
+            <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>Modifier</Button>
             <Button size="sm" variant="ghost" icon="refresh" onClick={onRotate}>Régénérer</Button>
             <Button size="sm" variant="ghost" tone="danger" icon="block" onClick={onDeactivate}>Désactiver</Button>
           </>
@@ -250,32 +290,36 @@ function ApiKeyRow({
   )
 }
 
-function CreateApiKeyDialog({
+function ApiKeyDialog({
+  initial,
   onClose,
-  onCreate,
+  onSave,
   pending,
   error,
 }: {
   onClose: () => void
-  onCreate: (payload: { partnerName: string; scopes: BusinessApiKeyScope[]; webhookUrl?: string; webhookSecret?: string }) => void
+  initial?: BusinessApiKey
+  onSave: (payload: { partnerName: string; scopes: BusinessApiKeyScope[]; webhookUrl?: string; webhookSecret?: string }) => void
   pending: boolean
   error: string | null
 }) {
-  const [name, setName] = useState('')
-  const [scopes, setScopes] = useState<BusinessApiKeyScope[]>(['parcel.read'])
-  const [webhookUrl, setWebhookUrl] = useState('')
+  const [name, setName] = useState(initial?.partnerName ?? '')
+  const [scopes, setScopes] = useState<BusinessApiKeyScope[]>(initial?.scopes ?? ['parcel.read'])
+  const [webhookUrl, setWebhookUrl] = useState(initial?.webhookUrl ?? '')
   const [webhookSecret, setWebhookSecret] = useState('')
 
   const toggleScope = (scope: BusinessApiKeyScope) => {
     setScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]))
   }
 
-  const canSubmit = name.trim().length >= 2 && scopes.length > 0 && !pending
+  const receives = scopes.includes('webhook.receive')
+  const canSubmit = name.trim().length >= 2 && scopes.length > 0 && !pending &&
+    (!receives || (webhookUrl.trim().startsWith('https://') && (!webhookSecret.trim() || webhookSecret.trim().length >= 16)))
 
   return (
     <Dialog
       open
-      title="Nouvelle clé API"
+      title={initial ? 'Modifier l’intégration' : 'Nouvelle clé API'}
       onClose={onClose}
       actions={
         <>
@@ -285,15 +329,15 @@ function CreateApiKeyDialog({
             loading={pending}
             disabled={!canSubmit}
             onClick={() =>
-              onCreate({
+              onSave({
                 partnerName: name.trim(),
                 scopes,
-                webhookUrl: webhookUrl.trim() || undefined,
-                webhookSecret: webhookSecret.trim() || undefined,
+                webhookUrl: receives ? webhookUrl.trim() : undefined,
+                webhookSecret: receives ? webhookSecret.trim() || undefined : undefined,
               })
             }
           >
-            Créer la clé
+            {initial ? 'Enregistrer' : 'Créer la clé'}
           </Button>
         </>
       }
@@ -307,7 +351,7 @@ function CreateApiKeyDialog({
         />
 
         <div>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-strong)', marginBottom: 6 }}>Scopes</div>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-strong)', marginBottom: 6 }}>Autorisations</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {BUSINESS_API_KEY_SCOPES.map((scope) => (
               <Checkbox
@@ -320,22 +364,26 @@ function CreateApiKeyDialog({
           </div>
         </div>
 
+        {receives && <>
         <Input
-          label="URL de webhook (optionnel)"
+          label="Adresse HTTPS publique du webhook"
           value={webhookUrl}
           onChange={(e) => setWebhookUrl(e.target.value)}
           placeholder="https://exemple.com/webhooks/procolis"
         />
 
-        <Input
+        {!initial && <Input
           label="Secret de webhook (optionnel)"
+          type="password" autoComplete="new-password"
           value={webhookSecret}
           onChange={(e) => setWebhookSecret(e.target.value)}
-          placeholder="Généré automatiquement si vide"
-        />
+          placeholder="16 caractères minimum ou laisser vide"
+        />}
+        </>}
 
         <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
-          Le secret de la clé ne s'affichera qu'une seule fois après la création. Conservez-le en lieu sûr.
+          {initial ? 'Les modifications prennent effet immédiatement. Une nouvelle adresse de webhook génère un nouveau secret de signature.' :
+            'Le secret de la clé ne s’affichera qu’une seule fois après la création. Conservez-le en lieu sûr.'}
         </p>
 
         {error && <Toast tone="error" message={error} />}
@@ -360,18 +408,18 @@ function SecretRevealDialog({ revealed, onClose }: { revealed: BusinessApiKeyWit
       iconTone="amber"
       title="Secret généré"
       onClose={onClose}
-      actions={<Button onClick={onClose}>J'ai copié la clé</Button>}
+      actions={<Button onClick={onClose}>{revealed.secretOnce ? "J'ai copié la clé" : "J'ai copié le secret"}</Button>}
     >
       <div className="pc-form" style={{ gap: 12 }}>
         <Toast
           tone="warning"
           title="Ce secret ne s'affichera plus jamais"
-          message="Copiez-le maintenant. Si vous le perdez, régénérez la clé pour en obtenir un nouveau."
+          message="Copiez les valeurs affichées avant de fermer cette fenêtre et conservez-les en lieu sûr."
         />
 
-        <SecretField label="Clé secrète" value={revealed.secretOnce ?? ''} onCopy={copy} />
+        {revealed.secretOnce && <SecretField label="Clé secrète" value={revealed.secretOnce} onCopy={copy} />}
 
-        {revealed.webhookSecretOnce && (
+        {revealed.scopes.includes('webhook.receive') && revealed.webhookSecretOnce && (
           <SecretField label="Secret de webhook" value={revealed.webhookSecretOnce} onCopy={copy} />
         )}
 

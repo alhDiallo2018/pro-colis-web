@@ -14,8 +14,15 @@ const notification: AppNotification = {
 describe('liens des notifications', () => {
   it('ouvre la page de notifications propre au rôle', () => {
     expect(notificationsPathForRole('client')).toBe('/client/notifications')
+    expect(notificationsPathForRole('shuttle_operator')).toBe('/shuttle/notifications')
     expect(notificationsPathForRole('admin')).toBe('/garage/notifications')
     expect(notificationsPathForRole('support_technique')).toBe('/support-admin/notifications')
+  })
+
+  it('propose uniquement le suivi public à un opérateur de navette', () => {
+    expect(notificationAction(notification, 'shuttle_operator')).toBeNull()
+    const tracked = { ...notification, data: { trackingNumber: 'PC-42' } }
+    expect(notificationAction(tracked, 'shuttle_operator')?.to).toBe('/track/PC-42')
   })
 
   it('envoie un client vers le détail de son colis avec un identifiant encodé', () => {
@@ -43,4 +50,17 @@ it('ouvre la boîte support selon le rôle pour une notification de conversation
   expect(notificationAction(support, 'client')?.to).toBe('/support')
   expect(notificationAction(support, 'support_technique')?.to).toBe('/support-admin/conversations')
   expect(notificationAction(support, 'super_admin')?.to).toBe('/admin/support')
+})
+
+it('ouvre la remise pour le chauffeur et le suivi pour le client', () => {
+  const event = { ...notification, type: 'handover_initiated', data: { handoverId: 'abc' } }
+  expect(notificationAction(event, 'driver')?.to).toBe('/driver/handovers/confirmer?handoverId=abc')
+  expect(notificationAction(event, 'client')?.to).toBe('/client/colis/parcel%2F1')
+})
+
+it('oriente les notifications professionnelles selon les droits du compte', () => {
+  const event = { ...notification, parcelId: null, type: 'business_requested' }
+  expect(notificationAction(event, 'super_admin')?.to).toBe('/admin/professionnels')
+  expect(notificationAction(event, 'client')).toBeNull()
+  expect(notificationAction({ ...event, type: 'business_approved' }, 'client')?.to).toBe('/client/professionnel')
 })

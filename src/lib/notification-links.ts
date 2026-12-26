@@ -10,6 +10,7 @@ export interface NotificationAction {
 export function notificationsPathForRole(role: Role | undefined): string {
   if (role === 'client') return '/client/notifications'
   if (role === 'driver') return '/driver/notifications'
+  if (role === 'shuttle_operator') return '/shuttle/notifications'
   if (role === 'admin') return '/garage/notifications'
   if (role === 'super_admin') return '/admin/notifications'
   return '/support-admin/notifications'
@@ -29,6 +30,16 @@ export function notificationAction(
   notification: AppNotification,
   role: Role | undefined,
 ): NotificationAction | null {
+  if (role === 'driver' && notification.type === 'handover_initiated') {
+    const id = dataString(notification, 'handoverId')
+    return { label: 'Recevoir le colis', to: '/driver/handovers/confirmer' + (id ? '?handoverId=' + encodeURIComponent(id) : '') }
+  }
+  if (role === 'super_admin' && notification.type === 'business_requested') {
+    return { label: 'Examiner les demandes', to: '/admin/professionnels' }
+  }
+  if (role === 'client' && ['business_approved', 'business_rejected'].includes(notification.type)) {
+    return { label: 'Voir mon compte professionnel', to: '/client/professionnel' }
+  }
   if (notification.type === 'support_chat') {
     const to = role === 'super_admin' ? '/admin/support'
       : role?.startsWith('support') ? '/support-admin/conversations' : '/support';
@@ -39,7 +50,9 @@ export function notificationAction(
   const parcelId = notification.parcelId ?? dataString(notification, 'parcelId')
   const trackingNumber = dataString(notification, 'trackingNumber')
 
-  if (parcelId) {
+  // L'opérateur n'a pas accès aux fiches du support. Le suivi public reste
+  // disponible si la notification fournit un numéro de suivi.
+  if (parcelId && role !== 'shuttle_operator') {
     if (role === 'client') {
       return { label: 'Voir le colis', to: `/client/colis/${encodeURIComponent(parcelId)}` }
     }

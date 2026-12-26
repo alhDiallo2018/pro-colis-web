@@ -280,14 +280,17 @@ function invalidateBusinessApiKeys() {
 }
 
 export function useBusinessApiKeys() {
+  const owner = useAuthStore(s => s.user?.id)
   return useQuery({
-    queryKey: ['client', 'business-api-keys'],
+    queryKey: ['client', 'business-api-keys', owner],
+    refetchOnWindowFocus: 'always', gcTime: 0,
     queryFn: () => businessApiKeysApi.listBusinessApiKeys(),
   })
 }
 
 export function useCreateBusinessApiKey() {
   return useMutation({
+    gcTime: 0, retry: false,
     mutationFn: (payload: businessApiKeysApi.CreateBusinessApiKeyPayload) =>
       businessApiKeysApi.createBusinessApiKey(payload),
     onSuccess: invalidateBusinessApiKeys,
@@ -296,6 +299,7 @@ export function useCreateBusinessApiKey() {
 
 export function useRotateBusinessApiKey() {
   return useMutation({
+    gcTime: 0, retry: false,
     mutationFn: (keyId: string) => businessApiKeysApi.rotateBusinessApiKey(keyId),
     onSuccess: invalidateBusinessApiKeys,
   })
@@ -303,6 +307,7 @@ export function useRotateBusinessApiKey() {
 
 export function useUpdateBusinessApiKey() {
   return useMutation({
+    gcTime: 0, retry: false,
     mutationFn: ({ keyId, payload }: { keyId: string; payload: businessApiKeysApi.UpdateBusinessApiKeyPayload }) =>
       businessApiKeysApi.updateBusinessApiKey(keyId, payload),
     onSuccess: invalidateBusinessApiKeys,

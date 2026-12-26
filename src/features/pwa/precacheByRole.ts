@@ -33,6 +33,9 @@ const PRELOADS: Partial<Record<UserRole, Array<() => Promise<unknown>>>> = {
     () => import('@/features/client/ClientWalletScreen'),
     () => import('@/features/client/ClientDebtsScreen'),
     () => import('@/features/experience/WorkspaceScreen'),
+    () => import('@/features/business/BusinessScreen'),
+    () => import('@/features/business/BatchScreen'),
+    () => import('@/features/client/ClientApiKeysScreen'),
     () => import('@/features/shared/MessagesScreen'),
     () => import('@/features/shared/AiAssistantScreen'),
     () => import('@/features/pwa/OfflineHistory'),
@@ -43,6 +46,8 @@ const PRELOADS: Partial<Record<UserRole, Array<() => Promise<unknown>>>> = {
     () => import('@/features/driver/MissionsScreen'),
     () => import('@/features/driver/MesAnnoncesScreen'),
     () => import('@/features/driver/HandoverConfirmScreen'),
+    // Charger le décodeur pendant l’inactivité sans ouvrir la caméra.
+    () => import('jsqr'),
     () => import('@/features/driver/RevenusScreen'),
     () => import('@/features/driver/HistoriqueScreen'),
     () => import('@/features/driver/ItineraireScreen'),
@@ -60,6 +65,7 @@ const PRELOADS: Partial<Record<UserRole, Array<() => Promise<unknown>>>> = {
     () => import('@/features/garageAdmin/GarageRapportsPage'),
   ],
   super_admin: [
+    () => import('@/features/business/BusinessReviewScreen'),
     () => import('@/features/superAdmin/SuperAdminDashboard'),
     () => import('@/features/superAdmin/ColisPage'),
     () => import('@/features/superAdmin/ChauffeursPage'),

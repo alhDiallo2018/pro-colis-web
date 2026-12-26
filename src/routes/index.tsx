@@ -1,3 +1,5 @@
+import { ClientLayout, ProfessionalOnly } from './ClientLayout'
+import { BusinessScreen, BatchScreen, BusinessReviewScreen } from './screens'
 import { QualityScreen, WorkspaceScreen, OfflineHistory, LiveJourneys, ClientDebtsScreen, ClientWalletScreen, ClientApiKeysScreen, SettingsScreen, DriverDebtsScreen, LoginPage, RegisterPage, ForgotPinPage, LandingPage, InstallPage, AProposPage, ContactPage, MentionsLegalesPage, ConfidentialitePage, CGUPage, ConditionsTransportPage, PaiementPage, RemboursementPage, ReclamationsPage, ColisInterditsPage, HelpScreen, PaymentStatusPage, ClientDashboard, MesColisScreen, ParcelDetailScreen, NewParcelScreen, OffresRecuesScreen, ClientAnnoncesScreen, AnnonceDetailScreen, DriverProfileScreen, SuiviScreen, ProfilScreen, TripDetailScreen, ConfirmDeliveryScreen, AiAssistantScreen, DriverDashboard, LibreServiceScreen, MissionsScreen, HandoverConfirmScreen, RevenusScreen, HistoriqueScreen, MonGarageScreen, DriverProfilScreen, DriverParametresScreen, DriverPointsScreen, MesAnnoncesScreen, VehicleDocumentsScreen, ItineraireScreen, AdvertisementManifestScreen, AdvertisementReachedStopsScreen, OperationsHubPage, ShuttleOverviewPage, ShuttleLinesPage, ShuttleVehiclesPage, ShuttleSchedulesPage, ShuttleLivePage, MessagesScreen, AdminSupportScreen, SupportDashboard, SupportConversationsScreen, ModerationScreen, StaffProfilScreen, LogsScreen, AuditLogsScreen, IncidentsScreen, TicketsScreen, LeadsScreen, CoverageScreen, SupportStatsScreen, SuperAdminDashboard, ColisPage, ChauffeursPage, UtilisateursPage, ZonesPage, StatistiquesPage, RapportsPage, SystemePage, ConfigConsommationPage, FinanceDashboardPage, WalletsPage, PaymentsPage, CashDeclarationsPage, PaymentNotificationsPage, ReputationDashboardPage, ScoresPage, ClassementPage, DriverDetailPage, BrevoConfigScreen, PaydunyaConfigScreen, SystemConfigPage, BroadcastsPage, WalletDetailPage, ScoreDetailPage, WithdrawalsPage, AssistancesPage, ExpensesPage, IdentityVerificationsPage, NotificationsScreen, GarageDashboard, GarageColisPage, GarageChauffeursPage, GarageAssignationsPage, GarageRapportsPage, GarageParcelDetailPage, PilotMetricsPage, RefVehicleTypesPage, RefDocumentTypesPage, RefExpenseCategoriesPage, RefParcelCategoriesPage, RefPaymentMethodsPage, RefDriverStatusesPage, RefIncidentSeveritiesPage } from './screens';
 import { GoogleReturnPage } from '@/features/auth/GoogleReturnPage';
 import { createBrowserRouter, Navigate } from "react-router-dom";
@@ -21,42 +23,6 @@ import { AvailabilityToggle } from "@/features/driver/AvailabilityToggle";
 import { ManualMessagePanel } from "@/features/superAdmin/ManualMessagePanel";
 import { BroadcastBanner } from "@/components/BroadcastBanner";
 
-const CLIENT_NAV: NavSection[] = [
-  {
-    heading: "Mes envois",
-    headingKey: "nav.headingMyShipments",
-    items: [
-      { label: "Accueil", labelKey: "nav.clientHome", icon: "dashboard", to: "/client", end: true },
-      { label: "Mes colis", labelKey: "nav.clientParcels", icon: "package_2", to: "/client/colis" },
-      { label: "Outils d’envoi", labelKey: "nav.clientTools", icon: "work", to: "/client/outils" },
-      { label: "Offres reçues", labelKey: "nav.clientOffers", icon: "gavel", to: "/client/offres" },
-      { label: "Suivre un colis", labelKey: "nav.clientTrack", icon: "qr_code_2", to: "/client/suivi" },
-      { label: "Assistant IA", labelKey: "nav.clientAssistant", icon: "auto_awesome", to: "/client/assistant" },
-    ],
-  },
-  {
-    heading: "Trouver un chauffeur",
-    headingKey: "nav.headingFindDriver",
-    items: [
-      { label: "Véhicules en direct", labelKey: "nav.clientLiveVehicles", icon: "map", to: "/client/vehicules" },
-      { label: "Annonces chauffeurs", labelKey: "nav.clientAnnonces", icon: "campaign", to: "/client/annonces" },
-    ],
-  },
-  {
-    heading: "Mon compte",
-    headingKey: "nav.headingMyAccount",
-    items: [
-      { label: "Messages", labelKey: "nav.clientMessages", icon: "forum", to: "/client/messages" },
-      { label: "Portefeuille", labelKey: "nav.clientWallet", icon: "account_balance_wallet", to: "/client/portefeuille" },
-      { label: "Mes dettes", labelKey: "nav.clientDebts", icon: "receipt_long", to: "/client/dettes" },
-      { label: "Clés API", labelKey: "nav.clientApiKeys", icon: "vpn_key", to: "/client/api-keys" },
-      { label: "Paramètres", labelKey: "nav.clientSettings", icon: "settings", to: "/client/parametres" },
-      { label: "Historique hors connexion", labelKey: "nav.clientOffline", icon: "offline_pin", to: "/client/hors-ligne" },
-      { label: "Profil", labelKey: "nav.clientProfile", icon: "person", to: "/client/profil" },
-    ],
-  },
-];
-
 const DRIVER_NAV: NavSection[] = [
   {
     heading: "Mon activité",
@@ -65,7 +31,7 @@ const DRIVER_NAV: NavSection[] = [
       { label: "Accueil", labelKey: "nav.driverHome", icon: "dashboard", to: "/driver", end: true },
       { label: "Colis à prendre", labelKey: "nav.driverFreeParcels", icon: "sell", to: "/driver/libre" },
       { label: "Mes missions", labelKey: "nav.driverMissions", icon: "local_shipping", to: "/driver/missions" },
-      { label: "Recevoir un transfert", labelKey: "nav.driverHandoverReceive", icon: "swap_horiz", to: "/driver/handovers/confirmer" },
+      { label: "Recevoir un colis", labelKey: "nav.driverHandoverReceive", icon: "swap_horiz", to: "/driver/handovers/confirmer" },
       { label: "Mes annonces", labelKey: "nav.driverAnnonces", icon: "campaign", to: "/driver/annonces" },
       { label: "Importer des trajets", labelKey: "nav.driverRouteImport", icon: "upload_file", to: "/driver/annonces#route-import" },
       { label: "Itinéraire", labelKey: "nav.driverItinerary", icon: "map", to: "/driver/itinerary" },
@@ -139,6 +105,7 @@ const SUPER_NAV: NavSection[] = [
       { label: "Colis", icon: "package_2", to: "/admin/colis" },
       { label: "Chauffeurs", icon: "local_shipping", to: "/admin/chauffeurs" },
       { label: "Utilisateurs", icon: "group", to: "/admin/users" },
+      { label: "Comptes professionnels", icon: "business", to: "/admin/professionnels" },
       { label: "Métriques pilote", icon: "monitoring", to: "/admin/pilot-metrics" },
       {
         label: "Envoyer un message",
@@ -326,20 +293,7 @@ export const router = createBrowserRouter([
     path: "/client",
     element: (
       <RequireRole roles={["client"]}>
-        <DashboardLayout
-          nav={CLIENT_NAV}
-          roleLabel="Client"
-          greetOnIndex
-          banner={<BroadcastBanner />}
-          actions={
-            <>
-              <NotifButton />
-              <NavButton to="/client/nouveau" icon="add">
-                Nouveau colis
-              </NavButton>
-            </>
-          }
-        />
+        <ClientLayout />
       </RequireRole>
     ),
     children: [
@@ -361,7 +315,11 @@ export const router = createBrowserRouter([
       { path: "portefeuille", element: <ClientWalletScreen /> },
       { path: "parametres", element: <SettingsScreen /> },
       { path: "dettes", element: <ClientDebtsScreen /> },
-      { path: "api-keys", element: <ClientApiKeysScreen /> },
+      { path: "professionnel", element: <BusinessScreen /> },
+      { element: <ProfessionalOnly />, children: [
+        { path: "lots", element: <BatchScreen /> },
+        { path: "api-keys", element: <ClientApiKeysScreen /> },
+      ] },
       { path: "assistant", element: <AiAssistantScreen /> },
       { path: "profil", element: <ProfilScreen /> },
       { path: "notifications", element: <NotificationsScreen /> },
@@ -499,6 +457,7 @@ export const router = createBrowserRouter([
       { path: "colis", element: <ColisPage /> },
       { path: "chauffeurs", element: <ChauffeursPage /> },
       { path: "users", element: <UtilisateursPage /> },
+      { path: "professionnels", element: <BusinessReviewScreen /> },
       { path: "zones", element: <ZonesPage /> },
       { path: "stats", element: <StatistiquesPage /> },
       {
