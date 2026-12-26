@@ -1,5 +1,5 @@
 import { useActiveBroadcasts, dismissBroadcast, type Broadcast } from '@/lib/broadcasts'
-import type { CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 
 const TYPE_STYLE: Record<Broadcast['type'], { bg: string; fg: string; icon: string; bd: string }> = {
   info: { bg: '#E7EEFC', fg: '#1D4ED8', icon: 'info', bd: '#BFDBFE' },
@@ -8,31 +8,84 @@ const TYPE_STYLE: Record<Broadcast['type'], { bg: string; fg: string; icon: stri
   promo: { bg: 'var(--teal-50)', fg: 'var(--teal-700)', icon: 'sell', bd: '#BFE6E2' },
 }
 
+// Pause au début et à la fin, le temps de lire les premiers et derniers mots.
 const marqueeKeyframes = `
 @keyframes bcast-scroll {
-  0%   { transform: translateX(100%); }
-  100% { transform: translateX(-100%); }
+  0%, 8%    { transform: translateX(0); }
+  92%, 100% { transform: translateX(calc(-1 * var(--bcast-distance))); }
 }
 `
+const PIXELS_PER_SECOND = 45
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
-function MarqueeText({ text, fg }: { text: string; fg: string }) {
-  const duration = Math.max(24, Math.round(text.length * 0.25))
+function subscribeMotion(notify: () => void) {
+  const query = window.matchMedia?.(REDUCED_MOTION)
+  query?.addEventListener?.('change', notify)
+  return () => query?.removeEventListener?.('change', notify)
+}
+
+/** Message toujours lisible en entier : trop long, il défile et un appui le
+ *  déplie. Si le téléphone réduit les animations (accessibilité, économie
+ *  d'énergie), le défilement est coupé : le texte est alors déplié d'office. */
+function BroadcastMessage({ text, fg, scroll }: { text: string; fg: string; scroll?: boolean }) {
+  const reduced = useSyncExternalStore(subscribeMotion, () => window.matchMedia?.(REDUCED_MOTION)?.matches ?? false)
+  const [expanded, setExpanded] = useState(false)
+  const [distance, setDistance] = useState(0)
+  const box = useRef<HTMLSpanElement>(null)
+  const line = useRef<HTMLSpanElement>(null)
+  const open = expanded || reduced
+
+  useLayoutEffect(() => {
+    if (open || !box.current || !line.current) return
+    const measure = () => setDistance(Math.max(0, (line.current?.offsetWidth ?? 0) - (box.current?.clientWidth ?? 0)))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(box.current)
+    observer.observe(line.current)
+    return () => observer.disconnect()
+  }, [open, text])
+
+  const textStyle: CSSProperties = { fontSize: 13, fontWeight: 600, color: fg }
+  if (reduced) {
+    return <span style={{ ...textStyle, flex: 1, minWidth: 0, padding: '6px 0', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{text}</span>
+  }
+
+  const moving = scroll && !open && distance > 0
+  const canExpand = expanded || distance > 0
   return (
-    <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
-      <div
-        style={{
-          display: 'inline-block',
-          whiteSpace: 'nowrap',
-          animation: `bcast-scroll ${duration}s linear infinite`,
-          fontWeight: 600,
-          color: fg,
-        }}
-      >
-        {text}
-        <span style={{ padding: '0 40px' }}>•</span>
-        {text}
-      </div>
-    </div>
+    <button
+      type="button"
+      onClick={() => setExpanded((v) => !v)}
+      disabled={!canExpand}
+      aria-expanded={canExpand ? expanded : undefined}
+      style={{
+        ...textStyle, flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: 0,
+        background: 'none', border: 'none', fontFamily: 'inherit', textAlign: 'left', cursor: canExpand ? 'pointer' : 'default',
+      }}
+    >
+      {open ? (
+        <span style={{ flex: 1, minWidth: 0, padding: '6px 0', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{text}</span>
+      ) : (
+        <span ref={box} style={{ flex: 1, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: moving ? 'clip' : 'ellipsis' }}>
+          <span
+            ref={line}
+            style={{
+              display: moving ? 'inline-block' : 'inline',
+              animation: moving ? `bcast-scroll ${Math.max(4, distance / PIXELS_PER_SECOND / 0.84)}s linear infinite` : undefined,
+              ['--bcast-distance' as string]: `${distance}px`,
+            }}
+          >
+            {text}
+          </span>
+        </span>
+      )}
+      {canExpand && (
+        <span aria-hidden="true" className="material-symbols-rounded" style={{ fontSize: 20, flex: 'none' }}>
+          {expanded ? 'expand_less' : 'expand_more'}
+        </span>
+      )}
+    </button>
   )
 }
 
@@ -75,13 +128,7 @@ export function BroadcastBanner() {
                     borderRight: `1px solid ${s.bd}`,
                   }}
                 />
-                {b.scroll ? (
-                  <MarqueeText text={b.message} fg={s.fg} />
-                ) : (
-                  <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: s.fg, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: 8 }}>
-                    {b.message}
-                  </span>
-                )}
+                <BroadcastMessage text={b.message} fg={s.fg} scroll={b.scroll} />
                 <button
                   onClick={() => dismissBroadcast(b.id)}
                   aria-label="Fermer"
@@ -98,13 +145,7 @@ export function BroadcastBanner() {
                 <span className="material-symbols-rounded" style={{ fontSize: 20, flex: 'none', color: s.fg }}>
                   {s.icon}
                 </span>
-                {b.scroll ? (
-                  <MarqueeText text={b.message} fg={s.fg} />
-                ) : (
-                  <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: s.fg }}>
-                    {b.message}
-                  </span>
-                )}
+                <BroadcastMessage text={b.message} fg={s.fg} scroll={b.scroll} />
                 <button
                   onClick={() => dismissBroadcast(b.id)}
                   aria-label="Fermer"
