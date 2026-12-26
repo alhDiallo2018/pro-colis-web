@@ -93,6 +93,12 @@ const ACCOUNT_SECTION: NavSection = {
   items: [{ label: "Profil", icon: "person", to: "/support-admin/profil" }],
 };
 
+const STATS_ITEM = {
+  label: "Mes statistiques",
+  icon: "monitoring",
+  to: "/support-admin/statistiques",
+};
+
 function navForRole(role: string | undefined): NavSection[] {
   const sections: NavSection[] = [{ items: BASE_ITEMS }];
   if (role && MODERATION_ROLES.includes(role)) {
@@ -112,7 +118,9 @@ function navForRole(role: string | undefined): NavSection[] {
   else if (role === "support") sections.push(AUDIT_ONLY_SECTION);
   if (role === "support_commercial" || role === "super_admin")
     sections.push(COMMERCIAL_SECTION);
-  sections.push(ACCOUNT_SECTION);
+  if (role === "support_technique" || role === "support_commercial")
+    sections.push({ ...ACCOUNT_SECTION, items: [STATS_ITEM, ...ACCOUNT_SECTION.items] });
+  else sections.push(ACCOUNT_SECTION);
   return sections;
 }
 

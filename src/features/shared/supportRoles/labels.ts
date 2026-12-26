@@ -116,3 +116,13 @@ export function formatFollowUp(days: number | null | undefined): string {
   if (days === 1) return 'À relancer demain'
   return `À relancer dans ${days} j`
 }
+
+export const REQUESTER_ROLE_LABEL: Record<string, string> = {
+  client: 'Client',
+  driver: 'Chauffeur',
+  admin: 'Admin zone',
+  super_admin: 'Super admin',
+  support: 'Support',
+  support_technique: 'Support technique',
+  support_commercial: 'Support commercial',
+}

@@ -36,6 +36,7 @@ export const wo: TranslationShape = {
     clientHome: 'Dalal',
     clientParcels: 'Sama ëmb yi',
     clientTools: 'Jumtukaay ëmb',
+    clientAssistant: 'Assistant IA',
     clientOffers: 'Yëf yi ma jot',
     clientTrack: 'Topptoo benn ëmb',
     clientLiveVehicles: 'Woto yi jëm',

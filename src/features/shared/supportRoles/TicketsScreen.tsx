@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/format'
 import { useSupportTechniqueStats, useTickets, useUpdateTicket } from './hooks'
 import { TicketDetailDialog } from './TicketDetailDialog'
 import {
+  REQUESTER_ROLE_LABEL,
   TICKET_CHANNEL_ICON,
   TICKET_CHANNEL_LABEL,
   TICKET_PRIORITIES,
@@ -17,16 +18,6 @@ import {
   TICKET_STATUS_TONE,
   formatMinutes,
 } from './labels'
-
-const REQUESTER_ROLE_LABEL: Record<string, string> = {
-  client: 'Client',
-  driver: 'Chauffeur',
-  admin: 'Admin zone',
-  super_admin: 'Super admin',
-  support: 'Support',
-  support_technique: 'Support technique',
-  support_commercial: 'Support commercial',
-}
 
 const STATUS_FILTERS: { value: string; label: string }[] = [
   { value: 'all', label: 'Tous' },

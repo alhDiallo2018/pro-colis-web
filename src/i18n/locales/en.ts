@@ -31,6 +31,7 @@ export const en: TranslationShape = {
     clientHome: 'Home',
     clientParcels: 'My parcels',
     clientTools: 'Shipping tools',
+    clientAssistant: 'AI assistant',
     clientOffers: 'Received offers',
     clientTrack: 'Track a parcel',
     clientLiveVehicles: 'Live vehicles',

@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { Button, Dialog, Icon, Input, StatusBadge, Textarea, Toast } from '@/ds'
+import { Button, Dialog, Icon, StatusBadge, Toast } from '@/ds'
 import { QueryState } from '@/components/QueryState'
 import { ParcelMedia } from '@/components/ParcelMedia'
 import { ParcelDetailDialog } from '@/components/ParcelDetailDialog'
 import { NegotiationChat } from '@/components/NegotiationChat'
 import { NegotiationTurn } from '@/components/NegotiationTurn'
 import { ProposalsPanel } from './ProposalsPanel'
+import { DeliveryDialog } from './DeliveryDialog'
+import { DRIVER_NEXT_STEP } from './driverSteps'
 import { PayCommissionDialog } from './PayCommissionDialog'
 import { DeclareCashDialog } from './DeclareCashDialog'
 import { DriverCancelDialog } from './DriverCancelDialog'
 import { needsCashDeclaration } from './cashDeclaration'
-import { useAdvanceParcel, useDeliverParcel, useDriverFinancialState, useDriverParcels, useRespondToBid } from './hooks'
+import { useAdvanceParcel, useDriverFinancialState, useDriverParcels, useRespondToBid } from './hooks'
 import { CommissionDebtNotice } from './CommissionDebtNotice'
 import { HandoverInitiateDialog } from './HandoverInitiateDialog'
 import { canHandoverParcel } from '@/lib/api/handovers'
@@ -18,17 +20,7 @@ import { ApiError } from '@/lib/api/client'
 import { commissionDebtMessage } from '@/lib/commissionDebt'
 import { formatFcfa, toStatusKey } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
-import type { ApiParcelStatus, Parcel } from '@/lib/api/types'
-import type { DriverStep } from '@/lib/api/roles'
-
-const NEXT_STEP: Partial<Record<ApiParcelStatus, { step: DriverStep; label: string; icon: string }>> = {
-  pending: { step: 'confirm', label: 'Confirmer la prise en charge', icon: 'check_circle' },
-  confirmed: { step: 'pickup', label: 'Marquer ramassé', icon: 'package_2' },
-  picked_up: { step: 'transit', label: 'Marquer en transit', icon: 'local_shipping' },
-  in_transit: { step: 'arrived', label: 'Marquer arrivé', icon: 'pin_drop' },
-  arrived: { step: 'out-for-delivery', label: 'En livraison', icon: 'moving' },
-  out_for_delivery: { step: 'deliver', label: 'Confirmer livraison', icon: 'task_alt' },
-}
+import type { Parcel } from '@/lib/api/types'
 
 export function MissionsScreen() {
   const query = useDriverParcels()
@@ -77,7 +69,7 @@ export function MissionsScreen() {
       >
         <div className="cm-list-stack">
           {parcels.map((p) => {
-            const next = NEXT_STEP[p.status]
+            const next = DRIVER_NEXT_STEP[p.status]
             const hasMedia = Boolean(p.photoUrls?.length || p.videoUrls?.length || p.audioUrls?.length)
             const activeBid = p.bids?.find((b) => b.driverId === driverId && (b.status === 'pending' || b.status === 'negotiating' || b.status === 'countered'))
             const hasActiveBid = !p.driverId && !!activeBid
@@ -268,76 +260,5 @@ export function MissionsScreen() {
         </Dialog>
       )}
     </div>
-  )
-}
-
-/** Driver confirms delivery by entering the recipient's OTP code (proof of receipt). */
-function DeliveryDialog({ parcel, onClose, onDelivered }: { parcel: Parcel | null; onClose: () => void; onDelivered?: (p: Parcel) => void }) {
-  const deliver = useDeliverParcel()
-  const [otp, setOtp] = useState('')
-  const [note, setNote] = useState('')
-
-  if (!parcel) return null
-
-  const valid = otp.trim().length >= 4
-  const error = deliver.error instanceof ApiError ? deliver.error.message : null
-
-  const submit = () => {
-    deliver.mutate(
-      { parcelId: parcel.id, otp: otp.trim(), recipientNote: note.trim() || undefined },
-      {
-        onSuccess: (result) => {
-          setOtp('')
-          setNote('')
-          onClose()
-          onDelivered?.(result)
-        },
-      },
-    )
-  }
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      icon="task_alt"
-      iconTone="primary"
-      title="Confirmer la livraison"
-      actions={
-        <>
-          <Button variant="secondary" block onClick={onClose}>
-            Annuler
-          </Button>
-          <Button block icon="check" loading={deliver.isPending} disabled={!valid} onClick={submit}>
-            Confirmer la réception
-          </Button>
-        </>
-      }
-    >
-      <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)' }}>
-          Demandez à <strong style={{ color: 'var(--text-strong)' }}>{parcel.receiverName}</strong> son code de livraison à 4 chiffres
-          (visible sur son suivi de colis) pour valider l'accusé de réception.
-        </p>
-        <Input
-          label="Code de livraison (OTP)"
-          icon="password"
-          inputMode="numeric"
-          maxLength={6}
-          mono
-          placeholder="Ex : 4821"
-          value={otp}
-          onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-        />
-        <Textarea
-          label="Accusé de réception (optionnel)"
-          placeholder="Ex : Remis en main propre au destinataire."
-          maxLength={200}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-        {error && <Toast tone="error" message={error} />}
-      </div>
-    </Dialog>
   )
 }

@@ -320,6 +320,11 @@ export const TicketsScreen = lazy(() =>
     default: module.TicketsScreen,
   })),
 );
+export const SupportStatsScreen = lazy(() =>
+  import("@/features/shared/supportRoles/SupportStatsScreen").then((module) => ({
+    default: module.SupportStatsScreen,
+  })),
+);
 export const LeadsScreen = lazy(() =>
   import("@/features/shared/supportRoles/LeadsScreen").then((module) => ({
     default: module.LeadsScreen,

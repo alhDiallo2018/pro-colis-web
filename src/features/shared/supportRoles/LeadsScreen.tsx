@@ -53,7 +53,7 @@ const EMPTY_FORM: LeadFormState = {
   notes: '',
 }
 
-function LeadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function LeadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [form, setForm] = useState<LeadFormState>(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const mutation = useCreateLead()

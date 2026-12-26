@@ -6,7 +6,8 @@ import { supportChats } from '@/lib/api/supportChat'
 import * as assistancesApi from '@/lib/api/assistances'
 import { useAuthStore } from '@/store/auth'
 import { usePlatformStats, useMyStats } from './profile/hooks'
-import { SupportRoleSummary } from './supportRoles/SupportRoleSummary'
+import { CommercialHome } from './supportRoles/CommercialHome'
+import { TechniqueHome } from './supportRoles/TechniqueHome'
 import { SlaCrossTierCard } from './supportRoles/SlaCrossTierCard'
 import { formatDateTime } from '@/lib/format'
 import type { SupportConversation } from '@/lib/api/messages'
@@ -18,11 +19,19 @@ const ROLE_LABEL: Record<string, string> = {
   super_admin: 'Super admin',
 }
 
+/** Les deux supports spécialisés ont leur accueil ; les autres gardent la vue générale. */
+export function SupportDashboard() {
+  const role = useAuthStore((s) => s.user?.role)
+  if (role === 'support_technique') return <TechniqueHome />
+  if (role === 'support_commercial') return <CommercialHome />
+  return <GeneralSupportDashboard />
+}
+
 /**
  * Accueil de l'espace support : ce que l'agent connecté doit traiter
  * (conversations en attente, assistances ouvertes) avant la liste complète.
  */
-export function SupportDashboard() {
+function GeneralSupportDashboard() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const myStats = useMyStats()
@@ -93,9 +102,6 @@ export function SupportDashboard() {
       {/* Vue consolidée des SLA (support + super admin). Se masque si l'API
           ne renvoie pas encore d'agrégat — on ne fabrique jamais de métriques. */}
       <SlaCrossTierCard />
-
-      {/* Bloc métier propre au mandat de l'agent (tickets ou pipeline). */}
-      <SupportRoleSummary />
 
       <div className="pc-split">
         <Panel
@@ -172,7 +178,7 @@ export function SupportDashboard() {
 
           <Panel title="Mon compte">
             <div style={{ display: 'grid', gap: 12 }}>
-              <AccountRow icon="badge" label="Rôle" value={user?.role === 'support_technique' ? 'Support technique' : user?.role === 'support_commercial' ? 'Support commercial' : user?.role === 'super_admin' ? 'Super admin' : 'Support'} />
+              <AccountRow icon="badge" label="Rôle" value={user?.role === 'super_admin' ? 'Super admin' : 'Support'} />
               <AccountRow icon="notifications" label="Notifications non lues" value={myStats.data?.unreadNotifications ?? '—'} />
               <AccountRow icon="group" label="Comptes plateforme" value={platform.data?.totalUsers ?? '—'} />
               <AccountRow icon="package_2" label="Colis plateforme" value={platform.data?.totalParcels ?? '—'} />

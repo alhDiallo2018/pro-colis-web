@@ -38,6 +38,7 @@ export const fr: TranslationShape = {
     clientHome: 'Accueil',
     clientParcels: 'Mes colis',
     clientTools: 'Outils d’envoi',
+    clientAssistant: 'Assistant IA',
     clientOffers: 'Offres reçues',
     clientTrack: 'Suivre un colis',
     clientLiveVehicles: 'Véhicules en direct',
@@ -103,7 +104,7 @@ export interface TranslationShape {
     string
   >
   nav: Record<
-    | 'clientHome' | 'clientParcels' | 'clientTools' | 'clientOffers'
+    | 'clientHome' | 'clientParcels' | 'clientTools' | 'clientAssistant' | 'clientOffers'
     | 'clientTrack' | 'clientLiveVehicles' | 'clientAnnonces' | 'clientMessages'
     | 'clientWallet' | 'clientDebts' | 'clientApiKeys' | 'clientSettings'
     | 'clientOffline' | 'clientProfile' | 'headingMyShipments'
