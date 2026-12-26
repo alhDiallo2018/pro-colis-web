@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { BroadcastBanner } from './BroadcastBanner'
 import { useActiveBroadcasts } from '@/lib/broadcasts'
-vi.mock('@/lib/broadcasts', () => ({ useActiveBroadcasts: vi.fn(), dismissBroadcast: vi.fn() }))
+vi.mock('@/lib/broadcasts', () => ({ useActiveBroadcasts: vi.fn(), snoozeBroadcast: vi.fn(), restoreBroadcast: vi.fn() }))
 
 const message = 'Le garage de Thiès ferme vendredi à midi, vos colis seront remis samedi matin.'
 const show = (scroll = true) =>

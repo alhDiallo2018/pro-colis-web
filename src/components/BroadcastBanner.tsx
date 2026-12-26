@@ -1,5 +1,5 @@
-import { useActiveBroadcasts, dismissBroadcast, type Broadcast } from '@/lib/broadcasts'
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useActiveBroadcasts, snoozeBroadcast, restoreBroadcast, type Broadcast } from '@/lib/broadcasts'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 
 const TYPE_STYLE: Record<Broadcast['type'], { bg: string; fg: string; icon: string; bd: string }> = {
   info: { bg: '#E7EEFC', fg: '#1D4ED8', icon: 'info', bd: '#BFDBFE' },
@@ -91,11 +91,34 @@ function BroadcastMessage({ text, fg, scroll }: { text: string; fg: string; scro
 
 export function BroadcastBanner() {
   const broadcasts = useActiveBroadcasts()
-  if (broadcasts.length === 0) return null
+  const [hidden, setHidden] = useState<{ id: string; hours: number } | null>(null)
+  const hide = (id: string) => setHidden({ id, hours: snoozeBroadcast(id) })
+
+  useEffect(() => {
+    if (!hidden) return
+    const timer = setTimeout(() => setHidden(null), 6000)
+    return () => clearTimeout(timer)
+  }, [hidden])
+
+  if (broadcasts.length === 0 && !hidden) return null
 
   return (
     <div style={{ borderBottom: '1px solid var(--border-subtle)' }}>
       <style>{marqueeKeyframes}</style>
+      {hidden && (
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 20px', fontSize: 13, color: 'var(--text-body)', background: 'var(--surface-sunken)' }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            Message masqué pendant {hidden.hours} {hidden.hours > 1 ? 'heures' : 'heure'}
+          </span>
+          <button
+            type="button"
+            onClick={() => { restoreBroadcast(hidden.id); setHidden(null) }}
+            style={{ flex: 'none', background: 'none', border: 'none', padding: '6px 8px', cursor: 'pointer', font: 'inherit', fontWeight: 700, color: 'var(--text-strong)' }}
+          >
+            Annuler
+          </button>
+        </div>
+      )}
       {broadcasts.map((b) => {
         const s = TYPE_STYLE[b.type]
         const isPromo = b.type === 'promo'
@@ -130,8 +153,8 @@ export function BroadcastBanner() {
                 />
                 <BroadcastMessage text={b.message} fg={s.fg} scroll={b.scroll} />
                 <button
-                  onClick={() => dismissBroadcast(b.id)}
-                  aria-label="Fermer"
+                  onClick={() => hide(b.id)}
+                  aria-label="Masquer ce message"
                   style={{
                     flex: 'none', background: 'none', border: 'none', cursor: 'pointer',
                     color: s.fg, opacity: 0.5, padding: '0 12px 0 0',
@@ -147,8 +170,8 @@ export function BroadcastBanner() {
                 </span>
                 <BroadcastMessage text={b.message} fg={s.fg} scroll={b.scroll} />
                 <button
-                  onClick={() => dismissBroadcast(b.id)}
-                  aria-label="Fermer"
+                  onClick={() => hide(b.id)}
+                  aria-label="Masquer ce message"
                   style={{
                     flex: 'none', background: 'none', border: 'none', cursor: 'pointer',
                     color: s.fg, opacity: 0.5, padding: 2,
