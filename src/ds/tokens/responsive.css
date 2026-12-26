@@ -214,8 +214,10 @@
 /* Dashboard topbar CTA ("Nouvelle zone", "Nouveau colis"…). Its label costs
    ~120px, which the 375px topbar can't spare next to the burger, the page
    title and the bell — so below 640px the button falls back to its icon. */
+.pc-availability { padding: 0 14px; }
 @media (max-width: 640px) {
   .pc-topbar-cta-label { display: none; }
+  .pc-availability { padding: 0; background: none !important; }
 }
 
 /* Hide on screens smaller than 720px. */
