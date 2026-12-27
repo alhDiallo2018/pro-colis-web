@@ -490,7 +490,7 @@ const CONFIG_SCHEMA: ConfigSection[] = [
       { key: 'fraud.pointsMultiDevices', label: 'Points « multi-devices »', type: 'number', defaultValue: 10 },
       { key: 'fraud.pointsRecentCancellations', label: 'Points « annulations récentes »', type: 'number', defaultValue: 10 },
       { key: 'fraud.flagThresholdLow', label: 'Seuil niveau « low »', type: 'number', defaultValue: 20 },
-      { key: 'fraud.flagThresholdMedium', label: 'Seuil niveau « medium »', type: 'number', defaultValue: 50 },
+      { key: 'fraud.flagThresholdMedium', label: 'Seuil niveau « medium »', type: 'number', defaultValue: 35 },
       { key: 'fraud.flagThresholdHigh', label: 'Seuil niveau « high »', type: 'number', defaultValue: 75 },
     ],
   },
