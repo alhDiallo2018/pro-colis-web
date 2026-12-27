@@ -1,3 +1,5 @@
+import { AdvertisementActions } from './AdvertisementActions'
+import { DriverPickup, DriverProof } from '@/features/transport/DirectPickup'
 import { api } from '@/lib/api/client'
 import { RoutePlanner } from '@/features/transport/RoutePlanner'
 import { JourneySharing } from '@/features/transport/JourneySharing'
@@ -179,7 +181,7 @@ function AdCard({
           <Icon name="arrow_right_alt" size={18} style={{ color: 'var(--text-faint)' }} />
           {locationLabel(ad, 'arrival')}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           {status === 'open' && (
             <Button
               size="sm"
@@ -211,6 +213,8 @@ function AdCard({
       )}
 
       <div className="cm-ad-card-body">
+        <AdvertisementActions ad={ad} />
+        {status === 'open' && ad.pickupPlan && <DriverPickup ad={ad}/>}
         <TripStops ad={ad} />
         {ad.itinerary && <RememberRoute advertisementId={ad.id} />}
         {ad.itinerary && ad.status === 'open' && <JourneySharing advertisementId={ad.id} />}
@@ -218,7 +222,7 @@ function AdCard({
         <div className="cm-ad-card-meta">
           {ad.availableWeight != null && (
             <div>
-              <div className="cm-ad-card-meta-label">Poids dispo</div>
+              <div className="cm-ad-card-meta-label">{ad.pickupPlan?'Capacité totale':'Poids dispo'}</div>
               <div className="cm-ad-card-meta-value">{formatWeight(ad.availableWeight)}</div>
             </div>
           )}
@@ -250,6 +254,7 @@ function AdCard({
               <OfferRow
                 key={o.id}
                 offer={o}
+                direct={!!ad.pickupPlan}
                 onAccept={onAccept}
                 onReject={onReject}
                 accepting={accepting}
@@ -272,9 +277,10 @@ function AdCard({
 }
 
 function OfferRow({
-  offer, onAccept, onReject, accepting, rejecting, acceptBlocked = false, blockedLabel = 'Dette à régler', blockedTitle, onChat,
+  offer, direct, onAccept, onReject, accepting, rejecting, acceptBlocked = false, blockedLabel = 'Dette à régler', blockedTitle, onChat,
 }: {
   offer: AdvertisementOffer
+  direct: boolean
   onAccept: (id: string) => void
   onReject: (id: string) => void
   accepting: boolean
@@ -329,7 +335,9 @@ function OfferRow({
         <Badge tone={status.tone}>{status.label}</Badge>
 
         <div className="cm-offer-inline-row-actions">
-          {offer.status === 'accepted' ? (
+          {direct && offer.status === 'accepted' && offer.parcel?.status === 'confirmed' && offer.parcelId ? (
+            <DriverProof offer={offer}/>
+          ) : offer.status === 'accepted' ? (
             <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--green-700)', fontWeight: 700, fontSize: 'var(--fs-sm)' }}>
               <Icon name="check_circle" size={16} /> Acceptée
             </span>

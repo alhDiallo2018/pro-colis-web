@@ -1,3 +1,4 @@
+import { requireLists, incompleteResponse } from "@/lib/api/response";
 import { api } from "@/lib/api/client";
 
 export interface Receipt {
@@ -58,10 +59,15 @@ export interface Workspace {
   receipts: Receipt[];
   hasMore: boolean;
 }
-export const experience = async (id: string): Promise<Experience> =>
-  (await api.get(`/experience/parcels/${id}`)).data.experience;
+export async function experience(id: string): Promise<Experience> {
+  const { data } = await api.get<{ experience: Experience }>('/experience/parcels/' + encodeURIComponent(id))
+  const item = requireLists(data?.experience, 'le suivi du colis', 'receipts', 'complaints')
+  if (!item.finance || !item.nextAction || !item.tracking) throw incompleteResponse('le suivi du colis')
+  return item
+}
 export const workspace = async (page = 1): Promise<Workspace> =>
-  (await api.get("/experience/workspace", { params: { page } })).data;
+  requireLists((await api.get<Workspace>("/experience/workspace", { params: { page } })).data,
+    "les outils d’envoi", "drafts", "alerts", "receipts");
 export const getPrefill = async (
   kind: "repeat" | "draft" | "recipient",
   id: string,

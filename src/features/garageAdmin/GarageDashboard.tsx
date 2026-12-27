@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import { Avatar, Badge, Button, Icon, StatBox, type AvatarStatus } from '@/ds'
+import { garageId, garageName } from '../staff/access'
+import { Toast, Avatar, Badge, Button, Icon, StatBox, type AvatarStatus } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { BarChart } from '@/components/BarChart'
 import { ParcelsTable } from '@/components/ParcelsTable'
@@ -10,10 +11,11 @@ import { formatFcfa } from '@/lib/format'
 
 const AVATAR_STATUS: Record<string, AvatarStatus> = { available: 'online', busy: 'busy', offline: 'offline' }
 
-const STATUS_ORDER = ['pending', 'free', 'negotiating', 'confirmed', 'picked_up', 'in_transit', 'arrived', 'out_for_delivery', 'delivered', 'cancelled']
+const STATUS_ORDER = ['pending', 'free', 'proposal_sent', 'negotiating', 'confirmed', 'picked_up', 'in_transit', 'arrived', 'out_for_delivery', 'delivered', 'cancelled']
 const STATUS_SHORT: Record<string, string> = {
   pending: 'Att.',
   free: 'Libre',
+  proposal_sent: 'Prop.',
   negotiating: 'Nég.',
   confirmed: 'Conf.',
   picked_up: 'Ram.',
@@ -27,17 +29,20 @@ const STATUS_SHORT: Record<string, string> = {
 export function GarageDashboard() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
-  const parcelsQ = useGarageParcels()
+  const parcelsQ = useGarageParcels({ summary: 1 })
   const driversQ = useGarageDrivers()
   const statsQ = useMyGarageStats()
   const myStats = useMyStats()
 
+  if (!user || !garageId(user)) return <Toast tone="warning" message="Aucun garage affecté. Contactez le super admin." />
+  if (parcelsQ.isError) return <Toast tone="error" message={parcelsQ.error.message} />
   const parcels = parcelsQ.data?.parcels ?? []
   const drivers = driversQ.data ?? []
   const stats = statsQ.data
 
-  const unassigned = parcels.filter((p) => !p.driverId && !['delivered', 'cancelled'].includes(p.status)).length
-  const inTransit = parcels.filter((p) => p.status === 'in_transit').length
+  // Les lignes récentes couvrent une seule page, les indicateurs toute la zone.
+  const unassigned = parcelsQ.data?.counts?.unassigned ?? '—'
+  const inTransit = stats?.parcelsByStatus?.in_transit ?? (stats ? 0 : '—')
   const available = drivers.filter((d) => d.driverStatus === 'available').length
 
   const distribution = STATUS_ORDER.map((s) => ({ status: s, count: stats?.parcelsByStatus?.[s] ?? 0 })).filter(
@@ -51,7 +56,7 @@ export function GarageDashboard() {
       <section className="cm-hero" aria-label="Zone">
         <p className="cm-hero-eyebrow">Admin · {user?.fullName?.split(' ')[0] ?? ''}</p>
         <h1 className="cm-hero-greeting">
-          Zone <span className="cm-hero-greeting-accent">{user?.zoneName ?? 'non rattachée'}</span>
+          Zone <span className="cm-hero-greeting-accent">{garageName(user) ?? 'non rattachée'}</span>
         </h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 4 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.14)', padding: '8px 14px', borderRadius: 999 }}>
@@ -63,7 +68,7 @@ export function GarageDashboard() {
       </section>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
-        <StatBox icon="package_2" tone="primary" value={stats?.totalParcels ?? parcelsQ.data?.pagination?.total ?? parcels.length} label="Colis de la zone" />
+        <StatBox icon="package_2" tone="primary" value={stats?.totalParcels ?? parcelsQ.data?.pagination?.total ?? '—'} label="Colis de la zone" />
         <StatBox icon="pending_actions" tone="teal" value={stats?.activeParcels ?? '—'} label="En cours" />
         <StatBox icon="assignment_late" tone="amber" value={unassigned} label="À assigner" />
         <StatBox icon="local_shipping" tone="neutral" value={inTransit} label="En transit" />
@@ -92,11 +97,12 @@ export function GarageDashboard() {
 
           {distribution.length > 0 && (
             <Panel title="Répartition des colis par statut">
-              <BarChart
-                bars={distribution.map((d) => d.count)}
-                labels={distribution.map((d) => STATUS_SHORT[d.status] ?? d.status)}
-                height={120}
-              />
+              <div style={{ overflowX: 'auto' }}>
+                <div style={{ minWidth: distribution.length * 44 }}>
+                  <BarChart bars={distribution.map(d => d.count)} height={120}
+                    labels={distribution.map(d => STATUS_SHORT[d.status] ?? d.status)} />
+                </div>
+              </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
                 {distribution.map((d) => (
                   <span
@@ -154,7 +160,7 @@ export function GarageDashboard() {
           <Panel title="Mon compte">
             <div style={{ display: 'grid', gap: 12 }}>
               <AccountRow icon="badge" label="Rôle" value="Admin zone" />
-              <AccountRow icon="garage" label="Zone" value={user?.zoneName ?? '—'} />
+              <AccountRow icon="garage" label="Zone" value={garageName(user) ?? '—'} />
               <AccountRow icon="notifications" label="Notifications non lues" value={myStats.data?.unreadNotifications ?? '—'} />
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>

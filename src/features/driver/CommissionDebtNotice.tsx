@@ -67,7 +67,7 @@ export function CommissionDebtNotice({ compact = false, showClearState = false }
             {fin.debtLimit > 0 && <> Seuil de blocage : {formatFcfa(fin.debtLimit)}.</>}
           </div>
           {!compact && (
-            <Button size="sm" variant="amber" icon="payments" style={{ marginTop: 10 }} onClick={() => navigate('/driver/points')}>
+            <Button size="sm" variant="amber" icon="payments" style={{ marginTop: 10 }} onClick={() => navigate('/driver/dettes')}>
               Régler la dette
             </Button>
           )}

@@ -30,6 +30,7 @@ function pwaPlugin(): Plugin {
       // Les icônes non hashées doivent elles aussi invalider le précache.
       for (const file of [
         "offline.html",
+        "favicon.ico",
         "manifest.webmanifest",
         "icons/apple-touch-icon.png",
         "icons/icon-192.png",

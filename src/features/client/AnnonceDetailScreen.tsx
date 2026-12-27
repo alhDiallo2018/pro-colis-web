@@ -1,8 +1,10 @@
+import { DirectPickup, SenderProof } from '@/features/transport/DirectPickup'
+import { choices, capacity } from '@/features/transport/pickup'
 import { TripStops } from '@/features/transport/TripStops'
 import { LiveJourneys } from '@/features/transport/LiveJourneys'
 import { locationLabel } from '@/lib/api/advertisements'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, Dialog, Icon, IconButton, Input, Select, Textarea, Toast } from '@/ds'
 import { QueryState } from '@/components/QueryState'
 import { NegotiationChat } from '@/components/NegotiationChat'
@@ -15,11 +17,13 @@ export function AnnonceDetailScreen() {
   const { advertisementId } = useParams<{ advertisementId: string }>()
   const navigate = useNavigate()
   const userId = useAuthStore((s) => s.user?.id)
+  const [params] = useSearchParams()
   const query = useAnnonce(advertisementId)
   const ad = query.data
   const [offering, setOffering] = useState(false)
 
-  const myOffer = ad?.offers?.find((o) => o.clientId === userId)
+  const myOffer = ad?.offers?.filter(o => o.clientId === userId)
+    .sort((a,b) => (b.createdAt || '').localeCompare(a.createdAt || ''))[0]
   const driverName = ad?.driver?.fullName ?? ad?.driverName ?? 'Chauffeur'
   const [chatOpen, setChatOpen] = useState(false)
 
@@ -73,6 +77,13 @@ export function AnnonceDetailScreen() {
               </div>
             </section>
 
+            {ad.pickupPlan && userId && ad.offers?.filter(o =>
+              o.clientId === userId && o.status === 'accepted' && o.parcel?.status === 'confirmed'
+            ).map(o => <SenderProof key={o.id} offer={o}/>)}
+            {ad.pickupPlan && ad.status === 'open' && <DirectPickup key={ad.id} ad={ad}
+              initialFrom={params.get('from')} initialTo={params.get('to')}
+              onExisting={()=>setOffering(true)} />}
+
             {/* ---- Meta ---- */}
             <Card>
               <div className="cm-meta-list">
@@ -80,7 +91,7 @@ export function AnnonceDetailScreen() {
                   <MetaRow icon="event" label="Départ prévu" value={formatDate(ad.departureAt)} />
                 )}
                 {ad.availableWeight != null && (
-                  <MetaRow icon="scale" label="Capacité disponible" value={formatWeight(ad.availableWeight)} />
+                  <MetaRow icon="scale" label={ad.pickupPlan?'Capacité totale':'Capacité disponible'} value={formatWeight(ad.availableWeight)} />
                 )}
                 <MetaRow
                   icon="payments"
@@ -121,7 +132,7 @@ export function AnnonceDetailScreen() {
                   </Button>
                 )}
               </section>
-            ) : (
+            ) : ad.pickupPlan || (ad.status && ad.status !== 'open') ? null : (
               <Button block size="lg" icon="gavel" onClick={() => setOffering(true)}>
                 Faire une offre
               </Button>
@@ -205,7 +216,7 @@ function OfferDialog({
   onClose: () => void
 }) {
   const createOffer = useCreateAnnonceOffer(advertisementId)
-  const myParcels = useMyParcels()
+  const myParcels = useMyParcels({}, open)
   const parcels = myParcels.data?.parcels ?? []
   const [price, setPrice] = useState('')
   const [message, setMessage] = useState('')
@@ -216,10 +227,10 @@ function OfferDialog({
   if (!open) return null
 
   const priceNum = Number(price)
-  const valid = price !== '' && priceNum > 0 && (!detail.data?.itinerary || !!parcelId)
   const error = createOffer.error instanceof ApiError ? createOffer.error.message : null
 
   const submit = () => {
+    if (!valid) return
     createOffer.mutate(
       { price: priceNum, message: message.trim() || undefined, parcelId: parcelId || undefined },
       {
@@ -239,13 +250,19 @@ function OfferDialog({
       const stops=detail.data?.itinerary?.stops
       if(!stops)return true
       const from=stops.findIndex(s=>s.zoneId===p.departureZoneId),to=stops.findIndex(s=>s.zoneId===p.arrivalZoneId)
-      return from>=0&&to>from&&Number(p.weight)>0&&new Date(stops[from].scheduledAt!).getTime()>Date.now()&&['pending','free','proposal_sent','negotiating'].includes(p.status)
+      const ad = detail.data!
+      if (from < 0 || to <= from || !['pending', 'free'].includes(p.status) || p.assignedDriverId || !(Number(p.weight)>0)) return false
+      if (!ad.pickupPlan) return Date.parse(stops[from].scheduledAt!) > Date.now()
+      const limit = capacity(ad, stops[from].zoneId, stops[to].zoneId)
+      return choices(ad).includes(stops[from]) && (limit === null || Number(p.weight) <= limit)
+        && !ad.offers?.some(o=>o.parcelId===p.id && ['pending','countered','accepted'].includes(o.status))
     }).map((p) => ({
       value: p.id,
       label: `${p.trackingNumber} — ${p.receiverName || p.description?.slice(0, 25) || 'Colis'} (${p.status})`,
     })),
   ]
 
+  const valid = priceNum>0 && (!detail.data?.itinerary || (!!parcelId && parcelOptions.some(o=>o.value===parcelId)))
   const selectedParcel = parcels.find((p) => p.id === parcelId)
 
   return (
@@ -271,7 +288,7 @@ function OfferDialog({
           Proposez votre prix à <strong style={{ color: 'var(--text-strong)' }}>{driverName}</strong>
           {proposedPrice != null ? ` (il propose ${formatFcfa(proposedPrice)})` : ''}.
         </p>
-        {detail.data?.itinerary && parcelOptions.length===1 && <p>Aucun colis compatible. Créez un colis avec un retrait et une remise dans le sens de ce trajet.</p>}
+        {detail.data?.itinerary && parcelOptions.length===1 && <p>Aucun colis disponible sur ce trajet. Vérifiez le poids, les arrêts et les demandes déjà envoyées.</p>}
         {(parcels.length > 0 || detail.data?.itinerary) && (
           <Select
             label="Colis concerné"

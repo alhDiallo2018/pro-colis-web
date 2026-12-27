@@ -1,0 +1,338 @@
+# Opérations communes à maintenir sur Flutter et Web/PWA.
+# Les variables d’URL sont représentées par :param.
+/addresses GET POST
+/addresses/:param PUT DELETE
+/addresses/:param/default PATCH
+/admin/business-profiles GET
+/admin/business-profiles/:param PATCH
+/admin/business-profiles/settings PUT
+/admin/membership-plans GET
+/admin/membership-plans/:param PUT
+/admin/notifications/brevo-config GET PUT
+/admin/notifications/brevo-test POST
+/admin/notifications/recipients GET
+/admin/payments/paydunya-config GET PUT
+/admin/reference/document-types GET POST
+/admin/reference/document-types/:param PUT DELETE
+/admin/reference/driver-statuses GET POST
+/admin/reference/driver-statuses/:param PUT DELETE
+/admin/reference/expense-categories GET POST
+/admin/reference/expense-categories/:param PUT DELETE
+/admin/reference/incident-severities GET POST
+/admin/reference/incident-severities/:param PUT DELETE
+/admin/reference/parcel-categories GET POST
+/admin/reference/parcel-categories/:param PUT DELETE
+/admin/reference/payment-methods GET POST
+/admin/reference/payment-methods/:param PUT DELETE
+/admin/reference/vehicle-types GET POST
+/admin/reference/vehicle-types/:param PUT DELETE
+/advertisements GET POST
+/advertisements/:param GET PUT DELETE
+/advertisements/:param/close POST
+/advertisements/:param/live POST PATCH DELETE
+/advertisements/:param/manifest GET
+/advertisements/:param/offers POST
+/advertisements/:param/offers/:param/accept POST
+/advertisements/:param/offers/:param/negotiate POST
+/advertisements/:param/offers/:param/pickup-pin POST
+/advertisements/:param/offers/:param/reject POST
+/advertisements/:param/offers/:param/stop-confirmations POST
+/advertisements/:param/optimize-route POST
+/advertisements/:param/pickup-window POST
+/advertisements/:param/reached-stops GET
+/advertisements/:param/stop-confirmations GET
+/advertisements/my GET
+/advertisements/stats GET
+/ai/assistant POST
+/ai/assistant/config GET
+/ai/assistant/transcribe POST
+/auth/forgot-password POST
+/auth/google POST
+/auth/google/config GET
+/auth/google/email-otp POST
+/auth/google/link POST
+/auth/google/phone-otp POST
+/auth/google/register POST
+/auth/login-with-pin POST
+/auth/logout POST
+/auth/logout-all POST
+/auth/me GET
+/auth/register POST
+/auth/reset-password POST
+/bids/:param/negotiation GET
+/business-shipper/api-keys GET POST
+/business-shipper/api-keys/:param PATCH
+/business-shipper/api-keys/:param/deactivate POST
+/business-shipper/api-keys/:param/rotate POST
+/business-shipper/available-parcels GET
+/business-shipper/dashboard GET
+/business-shipper/invoices GET
+/business-shipper/invoices/:param/pdf GET
+/business-shipper/profile GET POST
+/client/bids/:param/negotiate POST
+/client/bids/received GET
+/client/bids/stats GET
+/client/debts GET
+/client/dispatch/active GET
+/client/drivers/discovery GET
+/client/journeys/live GET
+/client/parcels/:param GET PUT
+/client/parcels/:param/bids/:param/accept POST
+/client/parcels/:param/bids/:param/reject POST
+/client/parcels/:param/cancel POST
+/client/parcels/:param/cancel/quote GET
+/client/parcels/:param/delivery-code GET
+/client/parcels/:param/dispatch GET POST
+/client/parcels/:param/dispatch/offers/:param/accept POST
+/client/parcels/:param/dispatch/publish POST
+/client/parcels/:param/dispatch/stop POST
+/client/parcels/bulk-create POST
+/client/parcels/create POST
+/client/parcels/my-parcels GET
+/client/profile PUT
+/client/proposals/:param/respond-counter POST
+/commissions/estimate POST
+/disputes/:param GET
+/disputes/:param/comments POST
+/driver/bids POST
+/driver/bids/:param/respond POST
+/driver/bids/sent GET
+/driver/cash-declarations GET
+/driver/discovery-location PUT
+/driver/dispatch-offers GET
+/driver/dispatch-offers/:param/respond POST
+/driver/handovers/incoming GET
+/driver/handovers/lookup POST
+/driver/handovers/search POST
+/driver/location POST
+/driver/parcels GET
+/driver/parcels/:param GET
+/driver/parcels/:param/arrived PUT
+/driver/parcels/:param/cancel POST
+/driver/parcels/:param/commission GET
+/driver/parcels/:param/confirm PUT
+/driver/parcels/:param/declare-cash POST
+/driver/parcels/:param/deliver PUT
+/driver/parcels/:param/out-for-delivery PUT
+/driver/parcels/:param/pickup PUT
+/driver/parcels/:param/proof POST
+/driver/parcels/:param/transit PUT
+/driver/profile PUT
+/driver/proposals GET
+/driver/proposals/:param/respond POST
+/driver/route-templates GET POST
+/driver/route-templates/:param/departures POST
+/driver/route-templates/import POST
+/driver/route-templates/import/preview POST
+/driver/stats GET
+/driver/tracking-parcels GET
+/driver/vehicle GET PUT
+/driver/wallet GET
+/driver/wallet/withdraw POST
+/driver/wallet/withdrawals GET
+/driver/wallet/withdrawals/:param DELETE
+/drivers/backhaul-matches/:param GET
+/experience/alerts POST
+/experience/alerts/:param DELETE
+/experience/drafts POST
+/experience/drafts/:param GET DELETE
+/experience/events POST
+/experience/imports/preview POST
+/experience/parcels/:param GET
+/experience/parcels/:param/complaints POST
+/experience/parcels/:param/repeat GET
+/experience/recipients GET POST
+/experience/recipients/:param GET DELETE
+/experience/workspace GET
+/favorites/zones GET
+/favorites/zones/:param POST DELETE
+/garage-admin/drivers GET
+/garage-admin/garages GET
+/garage-admin/parcels GET
+/garage-admin/parcels/:param GET PUT
+/garage-admin/parcels/:param/cancel/quote GET
+/garage-admin/parcels/:param/status PUT
+/garage-admin/parcels/create POST
+/garage-admin/profile PUT
+/garage-admin/reports/daily GET
+/garage-admin/reports/export GET
+/garage-admin/reports/monthly GET
+/garage-admin/stats GET
+/health/integrations GET
+/identity/documents/:param DELETE
+/identity/status GET
+/identity/upload POST
+/me/disputes GET
+/me/membership GET
+/me/referral-code GET
+/me/referral-rewards GET
+/messages POST
+/messages/:param PATCH DELETE
+/messages/admin/support/conversations GET
+/messages/admin/support/conversations/:param/:param GET
+/messages/admin/support/reply POST
+/messages/conversations GET
+/messages/thread GET
+/notifications GET
+/notifications/:param DELETE
+/notifications/:param/read PATCH
+/notifications/all DELETE
+/notifications/email/send POST
+/notifications/email/send-bulk POST
+/notifications/preferences GET PUT
+/notifications/read-all POST
+/notifications/sms/send POST
+/notifications/unread-count GET
+/parcels/:param/customs GET POST PUT
+/parcels/:param/customs/sign POST
+/parcels/:param/disputes POST
+/parcels/:param/handovers GET POST
+/parcels/:param/handovers/:param/cancel POST
+/parcels/:param/handovers/:param/confirm POST
+/parcels/:param/insurance/subscribe POST
+/parcels/:param/international-offers GET
+/parcels/:param/payment-channel PATCH
+/parcels/:param/timeline GET
+/parcels/insurance/quote POST
+/parcels/international-estimate GET
+/payments/history GET
+/payments/paydunya/confirm/:param GET
+/payments/paydunya/create POST
+/public/broadcasts GET
+/public/config GET
+/public/drivers/:param GET
+/public/drivers/zone/:param GET
+/public/parcels/:param/bids GET
+/public/parcels/free GET
+/public/parcels/track/:param GET
+/public/zones GET
+/quality GET
+/ratings POST
+/ratings/driver/:param GET
+/score/balance GET
+/score/history GET
+/shipment-batches GET POST
+/shipment-batches/:param GET
+/shipment-batches/:param/close POST
+/shipment-batches/:param/parcels POST
+/shipment-batches/:param/parcels/:param DELETE
+/shipment-batches/:param/stop-events GET POST
+/shuttle-operator/lines GET POST
+/shuttle-operator/lines/:param PATCH DELETE
+/shuttle-operator/lines/import POST
+/shuttle-operator/lines/import/preview POST
+/shuttle-operator/live GET
+/shuttle-operator/overview GET
+/shuttle-operator/schedules GET POST
+/shuttle-operator/schedules/:param PATCH DELETE
+/shuttle-operator/vehicles GET POST
+/shuttle-operator/vehicles/:param PATCH DELETE
+/staff/departure-drivers GET
+/staff/parcels/:param/point POST
+/super-admin/api-keys GET POST
+/super-admin/api-keys/:param PATCH
+/super-admin/api-keys/:param/deactivate POST
+/super-admin/api-keys/:param/rotate POST
+/super-admin/assistances GET POST
+/super-admin/assistances/:param PUT DELETE
+/super-admin/assistances/users/search GET
+/super-admin/audit-logs GET
+/super-admin/backup POST
+/super-admin/backups GET
+/super-admin/backups/:param/download GET
+/super-admin/commissions/config GET PUT
+/super-admin/commissions/simulate POST
+/super-admin/config GET PUT
+/super-admin/drivers/:param GET
+/super-admin/expenses GET POST
+/super-admin/expenses/:param PUT DELETE
+/super-admin/export GET
+/super-admin/finance/dashboard GET
+/super-admin/fraud/alerts GET
+/super-admin/fraud/refresh POST
+/super-admin/fraud/scores GET
+/super-admin/garages GET
+/super-admin/handovers/recent GET
+/super-admin/identity-verifications GET
+/super-admin/identity-verifications/:param DELETE
+/super-admin/identity-verifications/:param/approve POST
+/super-admin/identity-verifications/:param/reject POST
+/super-admin/identity-verifications/:param/request-info POST
+/super-admin/observability/logs GET
+/super-admin/observability/services GET
+/super-admin/observability/summary GET
+/super-admin/parcels GET
+/super-admin/parcels/:param GET PUT DELETE
+/super-admin/parcels/create POST
+/super-admin/payments GET
+/super-admin/payments/:param GET
+/super-admin/payments/:param/reject-cash POST
+/super-admin/payments/:param/validate-cash POST
+/super-admin/payments/cash-declarations GET
+/super-admin/pilot-metrics/14d GET
+/super-admin/profile PUT
+/super-admin/reports/daily GET
+/super-admin/reports/monthly GET
+/super-admin/reputation/dashboard GET
+/super-admin/restore POST
+/super-admin/scores GET
+/super-admin/scores/:param GET
+/super-admin/scores/:param/add POST
+/super-admin/scores/:param/history GET
+/super-admin/scores/:param/remove POST
+/super-admin/scores/ranking GET
+/super-admin/stats GET
+/super-admin/stop-events/recent GET
+/super-admin/system/health GET
+/super-admin/users GET POST
+/super-admin/users/:param PUT DELETE
+/super-admin/users/:param/reset-pin POST
+/super-admin/users/:param/role PATCH
+/super-admin/users/:param/status PATCH
+/super-admin/wallets GET
+/super-admin/wallets/:param GET
+/super-admin/wallets/:param/debit POST
+/super-admin/wallets/:param/recharge POST
+/super-admin/wallets/:param/transactions GET
+/super-admin/webhooks/recent GET
+/super-admin/withdrawals GET
+/super-admin/withdrawals/:param/approve POST
+/super-admin/withdrawals/:param/complete POST
+/super-admin/withdrawals/:param/reject POST
+/super-admin/zones GET POST
+/super-admin/zones/:param GET PUT DELETE
+/super-admin/zones/:param/drivers GET POST DELETE
+/super-admin/zones/:param/status PATCH
+/support-admin/sla-overview GET
+/support-commercial/coverage GET
+/support-commercial/leads GET
+/support-commercial/leads/:param PATCH
+/support-commercial/profile PUT
+/support-commercial/stats GET
+/support-technique/incidents GET POST
+/support-technique/incidents/:param PATCH
+/support-technique/profile PUT
+/support-technique/stats GET
+/support-technique/tickets GET
+/support-technique/tickets/:param PATCH
+/support/chat/agents GET
+/support/chat/conversations GET POST
+/support/chat/conversations/:param GET
+/support/chat/conversations/:param/claim POST
+/support/chat/conversations/:param/close POST
+/support/chat/conversations/:param/messages POST
+/support/chat/conversations/:param/transfer POST
+/support/chat/mine GET
+/support/chat/presence POST
+/support/messages POST
+/transit/lines GET
+/transit/lines/:param GET
+/transit/lines/:param/draft GET
+/transit/lines/:param/live GET
+/upload POST
+/users/pin PUT
+/users/stats GET
+/webhooks GET POST
+/webhooks/:param DELETE
+/zones/detect GET
+/zones/resolve POST

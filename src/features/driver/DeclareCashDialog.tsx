@@ -91,7 +91,7 @@ export function DeclareCashDialog({
 
   const declared = Number(amount.replace(/\s/g, '')) || 0
   const gap = expected > 0 && declared > 0 && declared !== expected ? declared - expected : 0
-  const canSubmit = declared > 0 && !declare.isPending
+  const canSubmit = declared > 0 && declared === expected && !declare.isPending
 
   const submit = () => {
     if (!canSubmit) return
@@ -193,7 +193,7 @@ export function DeclareCashDialog({
               {gap < 0
                 ? `Il manque ${formatFcfa(Math.abs(gap))} par rapport au montant convenu.`
                 : `Vous déclarez ${formatFcfa(gap)} de plus que le montant convenu.`}{' '}
-              Précisez pourquoi dans la note.
+              Vérifiez la somme reçue avant de valider.
             </span>
           </div>
         )}

@@ -1,10 +1,11 @@
+import { Customs } from '@/features/experience/Customs'
+import { DeliveryProof } from '@/features/driver/DeliveryProof'
 import { ParcelExperience } from '@/features/experience/ParcelExperience'
-import { useState, useEffect } from 'react'
-import { Avatar, Button, Dialog, Select, StatusBadge, Stepper, Tag, Toast } from '@/ds'
+import { useState } from 'react'
+import { Avatar, Button, Dialog, StatusBadge, Stepper, Tag } from '@/ds'
 import { ParcelMedia } from './ParcelMedia'
-import * as parcelsApi from '@/lib/api/parcels'
-import { estimate } from '@/lib/api/commission'
-import { payCashCommission } from '@/lib/api/commission'
+import { DeclareCashDialog } from '@/features/driver/DeclareCashDialog'
+import { needsCashDeclaration } from '@/features/driver/cashDeclaration'
 import { buildSteps } from '@/features/client/parcelSteps'
 import { formatDate, formatFcfa, formatWeight, toStatusKey } from '@/lib/format'
 import { refundStatusLabel, responsibilityLabel } from '@/lib/cancellation'
@@ -14,6 +15,8 @@ import type { Parcel } from '@/lib/api/types'
 interface ParcelDetailDialogProps {
   parcel: Parcel | null
   onClose: () => void
+  staffActions?: React.ReactNode
+  staffSummary?: React.ReactNode
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -25,7 +28,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-export function ParcelDetailDialog({ parcel, onClose }: ParcelDetailDialogProps) {
+export function ParcelDetailDialog({ parcel, onClose, staffActions, staffSummary }: ParcelDetailDialogProps) {
   const role = useAuthStore((s) => s.user?.role)
   const userId = useAuthStore((s) => s.user?.id)
   // Confidentialité : le chauffeur ne voit jamais les montants payés/remboursés
@@ -34,40 +37,20 @@ export function ParcelDetailDialog({ parcel, onClose }: ParcelDetailDialogProps)
   // pas de la redaction backend : l'affichage est explicitement borné au rôle.
   const canViewClientFinancials = role !== 'driver'
   const canViewDriverFinancials = role !== 'client'
-  const [cashLoading, setCashLoading] = useState(false)
-  const [cashError, setCashError] = useState<string | null>(null)
-  const [commissionSource, setCommissionSource] = useState<'wallet' | 'score'>('wallet')
-  const [commissionInfo, setCommissionInfo] = useState<{ commission: number; netAmount: number; percentage: number } | null>(null)
-
-  useEffect(() => {
-    if (parcel && parcel.price && parcel.price > 0) {
-      estimate(parcel.price).then((e) => setCommissionInfo({ commission: e.commission, netAmount: e.netAmount, percentage: e.percentage })).catch(() => {})
-    }
-  }, [parcel])
-
+  const [declaring, setDeclaring] = useState(false)
   if (!parcel) return null
 
   const hasMedia = Boolean(parcel.photoUrls?.length || parcel.videoUrls?.length || parcel.audioUrls?.length)
   const driverName = parcel.driverName ?? parcel.driver?.fullName
-  const showCashButton = parcel.price && parcel.price > 0 && parcel.paymentStatus !== 'completed'
+  const showCashButton = role === 'driver' && parcel.assignedDriverId === userId && needsCashDeclaration(parcel)
 
   const dims = [parcel.length, parcel.width, parcel.height].filter((v): v is number => v != null && v > 0)
   const hasDimensions = dims.length > 0
   const dimensionsLabel = hasDimensions ? `${dims.map((v) => `${v} cm`).join(' × ')}` : ''
 
-  const handleCashConfirm = async () => {
-    setCashLoading(true)
-    setCashError(null)
-    try {
-      await parcelsApi.confirmCash(parcel.id)
-      if (commissionInfo && commissionInfo.commission > 0) {
-        await payCashCommission(parcel.id, commissionSource, parcel.price ?? undefined)
-      }
-      onClose()
-    } catch (e) {
-      setCashError((e as Error)?.message ?? 'Erreur')
-      setCashLoading(false)
-    }
+  if (declaring && showCashButton) {
+    return <DeclareCashDialog parcel={parcel} onClose={() => setDeclaring(false)}
+      onDeclared={() => { setDeclaring(false); onClose() }} />
   }
 
   return (
@@ -80,39 +63,12 @@ export function ParcelDetailDialog({ parcel, onClose }: ParcelDetailDialogProps)
       style={{ maxWidth: 560, textAlign: 'left' }}
       actions={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-          {showCashButton && commissionInfo && (
-            <div
-              style={{
-                background: 'var(--amber-50)',
-                borderRadius: 'var(--radius-md)',
-                padding: '10px 14px',
-                border: '1px solid var(--amber-100)',
-                fontSize: 12.5,
-                textAlign: 'left',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Commission ({commissionInfo.percentage}%)</span>
-                <span style={{ fontWeight: 700, color: 'var(--red-600)' }}>{formatFcfa(commissionInfo.commission)}</span>
-              </div>
-              <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Net chauffeur</span>
-                <span style={{ fontWeight: 700, color: 'var(--green-700)' }}>{formatFcfa(commissionInfo.netAmount)}</span>
-              </div>
-              <Select
-                label="Source commission"
-                value={commissionSource}
-                onChange={(e) => setCommissionSource(e.target.value as 'wallet' | 'score')}
-                options={[
-                  { value: 'wallet', label: 'Prélever du portefeuille' },
-                  { value: 'score', label: 'Prélever des points score' },
-                ]}
-              />
-            </div>
-          )}
+          {staffActions}
+          {role === 'driver' && userId && (parcel.assignedDriverId ?? parcel.driverId) === userId &&
+            parcel.status === 'delivered' && <DeliveryProof key={'deliveryproof-' + parcel.id} id={parcel.id} />}
           {showCashButton && (
-            <Button variant="amber" block icon="payments" loading={cashLoading} onClick={handleCashConfirm}>
-              Confirmer paiement en espèces ({formatFcfa(parcel.price ?? 0)})
+            <Button variant="amber" block icon="payments" onClick={() => setDeclaring(true)}>
+              Déclarer les espèces reçues
             </Button>
           )}
           <Button variant="secondary" block onClick={onClose}>
@@ -122,7 +78,6 @@ export function ParcelDetailDialog({ parcel, onClose }: ParcelDetailDialogProps)
       }
     >
       <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {cashError && <Toast tone="error" message={cashError} />}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-body)' }}>
             {parcel.trackingNumber}
@@ -137,9 +92,14 @@ export function ParcelDetailDialog({ parcel, onClose }: ParcelDetailDialogProps)
           {parcel.isFreeForBidding && <Tag tone="primary" icon="sell">Libre service</Tag>}
         </div>
 
+        {userId && ((role === 'client' && parcel.senderId === userId) ||
+          (role === 'driver' && (parcel.assignedDriverId ?? parcel.driverId) === userId)) &&
+          <Customs key={'customs-' + parcel.id} id={parcel.id} canSign={role === 'client'} />}
         {(role === 'client' && parcel.senderId === userId || role === 'driver' && parcel.assignedDriverId === userId) && <ParcelExperience key={parcel.id} parcelId={parcel.id} />}
-        <Row label="Départ" value={parcel.departureCity ?? parcel.departureZoneName ?? '—'} />
-        <Row label="Arrivée" value={parcel.arrivalCity ?? parcel.arrivalZoneName ?? '—'} />
+        {staffSummary}
+        {staffSummary && parcel.createdAt && <Row label="Créé le" value={formatDate(parcel.createdAt)} />}
+        <Row label="Départ" value={parcel.departureZoneName ?? parcel.departureGarageName ?? parcel.departureCity ?? '—'} />
+        <Row label="Arrivée" value={parcel.arrivalZoneName ?? parcel.arrivalGarageName ?? parcel.arrivalCity ?? '—'} />
         <Row label="Poids" value={parcel.weight != null ? formatWeight(parcel.weight) : '—'} />
         {hasDimensions && <Row label="Dimensions" value={dimensionsLabel} />}
         {parcel.price != null && <Row label="Prix" value={formatFcfa(parcel.price)} />}
@@ -204,6 +164,12 @@ export function ParcelDetailDialog({ parcel, onClose }: ParcelDetailDialogProps)
           </div>
         )}
 
+        {parcel.managedByPoint && (
+          <div className="departure-owner">
+            <strong>Retrait au guichet</strong>
+            <span>{parcel.arrivalGarageName || 'Point de retrait'}{parcel.status === 'arrived' && ' · Disponible avec le code du destinataire'}</span>
+          </div>
+        )}
         {driverName && (
           <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
             <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 13, color: 'var(--text-muted)', marginBottom: 6 }}>

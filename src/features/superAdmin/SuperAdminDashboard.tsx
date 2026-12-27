@@ -1,20 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
+import { useAdminDrivers, useAdminParcels, useAdminZones } from './hooks'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, Badge, Button, Icon, StatBox, type AvatarStatus } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { BarChart } from '@/components/BarChart'
 import { ParcelsTable } from '@/components/ParcelsTable'
-import * as roles from '@/lib/api/roles'
 import { usePlatformStats } from '@/features/shared/profile/hooks'
 import { useAuthStore } from '@/store/auth'
 import { formatFcfa } from '@/lib/format'
 
 const AVATAR_STATUS: Record<string, AvatarStatus> = { available: 'online', busy: 'busy', offline: 'offline' }
 
-const STATUS_ORDER = ['pending', 'free', 'negotiating', 'confirmed', 'picked_up', 'in_transit', 'arrived', 'out_for_delivery', 'delivered', 'cancelled']
+const STATUS_ORDER = ['pending', 'free', 'proposal_sent', 'negotiating', 'confirmed', 'picked_up', 'in_transit', 'arrived', 'out_for_delivery', 'delivered', 'cancelled']
 const STATUS_SHORT: Record<string, string> = {
   pending: 'Att.',
   free: 'Libre',
+  proposal_sent: 'Prop.',
   negotiating: 'Nég.',
   confirmed: 'Conf.',
   picked_up: 'Ram.',
@@ -28,21 +28,22 @@ const STATUS_SHORT: Record<string, string> = {
 export function SuperAdminDashboard() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
-  const parcels = useQuery({ queryKey: ['admin', 'parcels'], queryFn: () => roles.adminParcels() })
-  const zones = useQuery({ queryKey: ['admin', 'zones'], queryFn: () => roles.adminZones() })
-  const drivers = useQuery({ queryKey: ['admin', 'drivers'], queryFn: () => roles.searchDrivers() })
+  // Les listes et les statistiques lisent les mêmes entrées de cache.
+  const parcels = useAdminParcels()
+  const zones = useAdminZones()
+  const drivers = useAdminDrivers()
   const statsQ = usePlatformStats()
 
   const stats = statsQ.data
   const allParcels = parcels.data?.parcels ?? []
-  const zoneList = zones.data ?? []
+  const zoneList = zones.data?.zones ?? []
   const driverList = drivers.data ?? []
-  const availableDrivers = driverList.filter((d) => d.driverStatus === 'available').length
+  const availableDrivers = stats?.availableDrivers ?? '—'
 
-  // Répartition réelle des colis chargés (l'API ne renvoie pas d'historique mensuel).
+  // Le graphique couvre toute la plateforme, même si la liste est paginée.
   const byStatus = STATUS_ORDER.map((status) => ({
     status,
-    count: allParcels.filter((p) => p.status === status).length,
+    count: stats?.parcelsByStatus?.[status] ?? 0,
   })).filter((row) => row.count > 0)
 
   return (
@@ -66,7 +67,7 @@ export function SuperAdminDashboard() {
       </section>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
-        <StatBox icon="package_2" tone="primary" value={stats?.totalParcels ?? parcels.data?.pagination?.total ?? allParcels.length} label="Colis" />
+        <StatBox icon="package_2" tone="primary" value={stats?.totalParcels ?? parcels.data?.pagination?.total ?? '—'} label="Colis" />
         <StatBox icon="local_shipping" tone="teal" value={stats?.parcelsInTransit ?? '—'} label="En transit" />
         <StatBox icon="task_alt" tone="green" value={stats?.parcelsDeliveredToday ?? '—'} label="Livrés aujourd'hui" />
         <StatBox icon="hourglass_top" tone="amber" value={stats?.parcelsPending ?? '—'} label="En attente" />
@@ -85,15 +86,21 @@ export function SuperAdminDashboard() {
               </Button>
             }
           >
-            <ParcelsTable parcels={allParcels.slice(0, 6)} loading={!parcels.data} emptyHint="Aucun colis enregistré." />
+            <ParcelsTable parcels={allParcels.slice(0, 6)} loading={parcels.isLoading}
+              onRowClick={p => navigate('/admin/colis/' + p.id)}
+              emptyHint={parcels.isError ? 'Chargement des colis impossible.' : 'Aucun colis enregistré.'} />
           </Panel>
 
           {byStatus.length > 0 && (
             <Panel
               title="Répartition des colis par statut"
-              action={<Badge tone="primary">{allParcels.length} chargés</Badge>}
+              action={<Badge tone="primary">{stats?.totalParcels} colis</Badge>}
             >
-              <BarChart bars={byStatus.map((s) => s.count)} labels={byStatus.map((s) => STATUS_SHORT[s.status] ?? s.status)} height={120} />
+              <div style={{ overflowX: 'auto' }}>
+                <div style={{ minWidth: byStatus.length * 44 }}>
+                  <BarChart bars={byStatus.map(s => s.count)} labels={byStatus.map(s => STATUS_SHORT[s.status] ?? s.status)} height={120} />
+                </div>
+              </div>
             </Panel>
           )}
         </div>
@@ -119,7 +126,7 @@ export function SuperAdminDashboard() {
           <Panel
             title="Chauffeurs"
             flush
-            action={availableDrivers > 0 ? <Badge tone="green">{availableDrivers} dispo</Badge> : undefined}
+            action={typeof availableDrivers === 'number' && availableDrivers > 0 ? <Badge tone="green">{availableDrivers} dispo</Badge> : undefined}
           >
             {driverList.length === 0 ? (
               <div style={{ padding: 18, fontSize: 13.5, color: 'var(--text-muted)' }}>Aucun chauffeur.</div>

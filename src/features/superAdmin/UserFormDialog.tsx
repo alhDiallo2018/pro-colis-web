@@ -1,3 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
+import { useAuthStore } from '@/store/auth'
+import { garageId, managesAccounts } from '../staff/access'
+import { garages, scopeKey } from '../staff/api'
 import { useEffect, useState } from 'react'
 import { Button, Dialog, Input, Select, Toast } from '@/ds'
 import type { Role, User } from '@/lib/api/types'
@@ -18,6 +22,7 @@ interface FormState {
   address: string
   city: string
   region: string
+  garageId: string
 }
 
 const EMPTY: FormState = {
@@ -29,11 +34,13 @@ const EMPTY: FormState = {
   address: '',
   city: '',
   region: '',
+  garageId: '',
 }
 
 const ROLE_OPTIONS = [
   { value: 'client', label: 'Client' },
   { value: 'driver', label: 'Chauffeur' },
+  { value: 'shuttle_operator', label: 'Opérateur transport' },
   { value: 'admin', label: 'Admin zone' },
   { value: 'super_admin', label: 'Super admin' },
   { value: 'support', label: 'Support' },
@@ -41,12 +48,19 @@ const ROLE_OPTIONS = [
   { value: 'support_commercial', label: 'Support commercial' },
 ]
 
-/** Création / édition d'un utilisateur par le super admin. */
+/** Le support général gère les comptes publics. Seul le super admin attribue un rôle. */
 export function UserFormDialog({ open, user, onClose }: UserFormDialogProps) {
+  const actor = useAuthStore(s => s.user)
   const isEdit = !!user
   const [form, setForm] = useState<FormState>(EMPTY)
   const [localError, setLocalError] = useState<string | null>(null)
 
+  const hasGarage = ['client', 'driver', 'admin'].includes(form.role)
+  const locations = useQuery({
+    queryKey: ['staff-garages', ...(actor ? scopeKey(actor) : [])],
+    queryFn: () => garages(actor!),
+    enabled: open && hasGarage && !!actor && managesAccounts(actor.role, user?.role),
+  })
   const createMutation = useCreateUser()
   const updateMutation = useUpdateUser()
   const pending = createMutation.isPending || updateMutation.isPending
@@ -61,6 +75,7 @@ export function UserFormDialog({ open, user, onClose }: UserFormDialogProps) {
             phone: user.phone ?? '',
             email: user.email ?? '',
             role: user.role,
+            garageId: garageId(user) ?? '',
             pin: '',
             address: user.address ?? '',
             city: user.city ?? '',
@@ -73,6 +88,7 @@ export function UserFormDialog({ open, user, onClose }: UserFormDialogProps) {
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }))
 
   const handleSubmit = async () => {
+    if (form.role === 'admin' && !form.garageId) return setLocalError('Sélectionnez un garage pour cet administrateur.')
     if (!form.fullName.trim()) return setLocalError('Le nom complet est requis.')
     if (!form.phone.trim()) return setLocalError('Le téléphone est requis.')
     if (!isEdit && !/^\d{4,6}$/.test(form.pin)) return setLocalError('Le PIN initial (4 à 6 chiffres) est requis.')
@@ -82,6 +98,7 @@ export function UserFormDialog({ open, user, onClose }: UserFormDialogProps) {
       phone: form.phone.trim(),
       email: form.email.trim() || null,
       role: form.role,
+      ...(hasGarage && (!user || (garageId(user) ?? '') !== form.garageId) ? { garageId: form.garageId || null } : {}),
       address: form.address.trim() || null,
       city: form.city.trim() || null,
       region: form.region.trim() || null,
@@ -100,7 +117,7 @@ export function UserFormDialog({ open, user, onClose }: UserFormDialogProps) {
       if (err.response?.status === 409) {
         setLocalError('Un utilisateur avec ce téléphone ou cet email existe déjà.')
       } else {
-        setLocalError(err.response?.data?.message ?? "Erreur lors de l'enregistrement de l'utilisateur.")
+        setLocalError(err.response?.data?.message ?? (e instanceof Error ? e.message : "Erreur lors de l'enregistrement de l'utilisateur."))
       }
     }
   }
@@ -142,9 +159,21 @@ export function UserFormDialog({ open, user, onClose }: UserFormDialogProps) {
           label="Rôle"
           value={form.role}
           onChange={(e) => set({ role: e.target.value as Role })}
-          options={ROLE_OPTIONS}
+          options={ROLE_OPTIONS.filter(r => managesAccounts(actor?.role, r.value as Role))}
+          disabled={isEdit && (actor?.role !== 'super_admin' || actor.id === user.id)}
           icon="badge"
         />
+        {hasGarage && <Select
+          label="Garage de rattachement"
+          value={form.garageId}
+          onChange={e => set({ garageId: e.target.value })}
+          error={locations.error?.message}
+          disabled={locations.isLoading}
+          options={[
+            { value: '', label: form.role === 'admin' ? 'Choisir un garage' : 'Aucun garage' },
+            ...(locations.data ?? []).map(g => ({ value: g.id, label: g.name + ' · ' + g.city })),
+          ]}
+        />}
         {!isEdit && (
           <Input
             label="Code PIN initial (requis, 4 à 6 chiffres)"

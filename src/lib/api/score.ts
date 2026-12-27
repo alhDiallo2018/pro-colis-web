@@ -27,31 +27,6 @@ export async function history(): Promise<ScoreTransaction[]> {
   return data.transactions ?? data.history ?? data.data ?? []
 }
 
-export interface PurchasePayload {
-  points: number
-  method?: string
-  phoneNumber?: string
-}
-
-export interface PurchaseResult {
-  payment?: { id: string; amount: number; method: string; status: string; reference: string }
-  transaction: { id: string; amount: number; type: string; description: string }
-}
-
-export async function purchase(payload: PurchasePayload): Promise<PurchaseResult> {
-  const { data } = await api.post('/score/purchase', {
-    points: payload.points,
-    method: payload.method || 'cash',
-    phoneNumber: payload.phoneNumber,
-  })
-  return data
-}
-
-export async function purchaseWithWallet(points: number): Promise<PurchaseResult> {
-  const { data } = await api.post('/score/purchase/wallet', { points })
-  return data
-}
-
 export interface DriverWallet {
   userId?: string
   balance: number

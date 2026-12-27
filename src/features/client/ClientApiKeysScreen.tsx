@@ -1,18 +1,13 @@
+import { DeveloperExamples } from '@/components/Examples'
 import { usePwa } from '@/features/pwa/context'
-import { api } from '@/lib/api/client'
 import { useState } from 'react'
 import { Badge, Button, Checkbox, Dialog, Input, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
 import { useIsMobile } from '@/lib/useMediaQuery'
 import { formatDateTime } from '@/lib/format'
-import {
-  useBusinessApiKeys,
-  useCreateBusinessApiKey,
-  useRotateBusinessApiKey,
-  useDeactivateBusinessApiKey,
-  useUpdateBusinessApiKey,
-} from './hooks'
+import { useApiKeys } from './hooks'
+import { useAuthStore } from '@/store/auth'
 import {
   BUSINESS_API_KEY_SCOPES,
   type BusinessApiKey,
@@ -40,13 +35,20 @@ const SCOPE_LABEL: Record<BusinessApiKeyScope, string> = {
  * disparaît définitivement.
  */
 export function ClientApiKeysScreen() {
+  const actor = useAuthStore(s => s.user)
+  if (!actor) return null
+  const business = actor.role === 'client'
+  if (!business && !['super_admin', 'support', 'support_technique', 'support_commercial'].includes(actor.role)) return null
+  // Remonter l'écran à chaque changement de compte efface aussi les secrets
+  // à usage unique, même si la modale était encore ouverte.
+  return <ApiKeyRegistry key={actor.id + actor.role} business={business}
+    readOnly={!business && actor.role !== 'super_admin'} />
+}
+
+function ApiKeyRegistry({ business, readOnly }: { business: boolean; readOnly: boolean }) {
   const isMobile = useIsMobile()
-  const query = useBusinessApiKeys()
-  const create = useCreateBusinessApiKey()
-  const rotate = useRotateBusinessApiKey()
-  const update = useUpdateBusinessApiKey()
+  const { query, create, rotate, update, deactivate } = useApiKeys(business ? 'business' : 'partners')
   const [editing, setEditing] = useState<BusinessApiKey | null>(null)
-  const deactivate = useDeactivateBusinessApiKey()
 
   const [createOpen, setCreateOpen] = useState(false)
   const [rotateTarget, setRotateTarget] = useState<BusinessApiKey | null>(null)
@@ -63,17 +65,19 @@ export function ClientApiKeysScreen() {
     <div className="cm-detail-page">
       <div className="cm-page-head">
         <div className="cm-page-head-body">
-          <h1>Clés API</h1>
+          <h1>{business ? 'Clés API' : 'Clés API partenaires'}</h1>
           <p className="cm-page-head-sub">
-            Connectez votre boutique ou votre logiciel pour envoyer et suivre vos colis automatiquement. Si vous travaillez depuis cet espace, aucune clé n’est nécessaire.
+            {business ? 'Connectez votre boutique pour envoyer et suivre vos colis automatiquement.'
+              : readOnly ? 'Consultation uniquement. Le super-administrateur gère les autorisations et les secrets.'
+              : 'Gérez les autorisations des intégrations et vérifiez la date de leur dernière utilisation.'}
           </p>
         </div>
       </div>
 
+      <DeveloperExamples />
       <details style={{ overflowWrap: 'anywhere', lineHeight: 1.6 }}>
         <summary>Guide pour votre développeur</summary>
         <p>Depuis votre serveur, envoyez la clé complète dans l’en-tête <code>X-Api-Key</code>. Gardez les secrets hors du navigateur et de votre application mobile.</p>
-        <code>{new URL((api.defaults.baseURL || '/api/v1').replace(/\/$/, '') + '/public/business', window.location.origin).href}</code>
         <ul>
           <li>Lecture · <code>GET /parcels?page=1</code> (50 colis) et <code>GET /parcels/&#123;id&#125;</code> pour suivre une livraison.</li>
           <li>Création · <code>GET /zones</code> puis <code>POST /parcels</code> en JSON avec requestId (UUID unique à réutiliser si la requête est relancée), departureZoneId, arrivalZoneId, receiverName, receiverPhone, description, weight (kg) et price (FCFA).</li>
@@ -81,15 +85,15 @@ export function ClientApiKeysScreen() {
         </ul>
       </details>
       <Panel
-        title="Mes clés"
-        action={<Button icon="add" size="sm" onClick={() => setCreateOpen(true)}>Nouvelle clé</Button>}
+        title={business ? 'Mes clés' : 'Intégrations partenaires'}
+        action={!readOnly && <Button icon="add" size="sm" onClick={() => setCreateOpen(true)}>Nouvelle clé</Button>}
       >
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
           error={query.error}
           isEmpty={!query.isLoading && items.length === 0}
-          emptyMessage="Aucune clé API. Créez-en une pour commencer."
+          emptyMessage={readOnly ? 'Aucune clé API.' : 'Aucune clé API. Créez-en une pour commencer.'}
           onRetry={() => query.refetch()}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -97,6 +101,7 @@ export function ClientApiKeysScreen() {
               <ApiKeyRow
                 key={key.id}
                 keyItem={key}
+                readOnly={readOnly}
                 isMobile={isMobile}
                 onEdit={() => { update.reset(); setEditing(key) }}
                 onRotate={() => setRotateTarget(key)}
@@ -223,12 +228,14 @@ export function ClientApiKeysScreen() {
 
 function ApiKeyRow({
   keyItem,
+  readOnly,
   isMobile,
   onRotate,
   onEdit,
   onDeactivate,
 }: {
   keyItem: BusinessApiKey
+  readOnly: boolean
   isMobile: boolean
   onRotate: () => void
   onEdit: () => void
@@ -271,14 +278,14 @@ function ApiKeyRow({
           {keyItem.lastUsedAt ? <> · Dernier appel {formatDateTime(keyItem.lastUsedAt)}</> : null}
           {keyItem.rotatedAt ? <> · Renouvelée le {formatDateTime(keyItem.rotatedAt)}</> : null}
         </div>
-        {keyItem.webhookUrl && (
+        {!readOnly && keyItem.webhookUrl && (
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, overflowWrap: 'anywhere' }}>
             Webhook : <span style={{ fontFamily: 'var(--font-mono)' }}>{keyItem.webhookUrl}</span>
           </div>
         )}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        {keyItem.active && (
+        {!readOnly && keyItem.active && (
           <>
             <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>Modifier</Button>
             <Button size="sm" variant="ghost" icon="refresh" onClick={onRotate}>Régénérer</Button>

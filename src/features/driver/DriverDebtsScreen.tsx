@@ -36,14 +36,14 @@ export function DriverDebtsScreen() {
           {wallet.data.canAcceptNewDeliveries === false && <Toast tone="warning" message="Régularisez votre dette pour accepter de nouvelles livraisons. Les missions déjà acceptées restent disponibles." />}
           <p>Solde disponible : <strong>{formatFcfa(wallet.data.balance)}</strong></p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 20 }}>
-            {Number(wallet.data.commissionDebt) > 0 && Number(wallet.data.balance) > 0 && <Button icon="payments" onClick={() => setPay(true)}>Régler ma dette</Button>}
+            {Number(wallet.data.commissionDebt) > 0 && <Button icon="payments" onClick={() => setPay(true)}>Régler avec PayDunya</Button>}
             <Button variant="secondary" icon="account_balance_wallet" onClick={() => navigate('/driver/points')}>
-              {Number(wallet.data.commissionDebt) > 0 && Number(wallet.data.balance) <= 0 ? 'Recharger pour régulariser' : 'Portefeuille et historique'}
+              Portefeuille et historique
             </Button>
           </div>
         </Card>}
       </QueryState>
-      {pay && <PayDebtDialog open onClose={() => setPay(false)} onSuccess={() => { void wallet.refetch() }} />}
+      {pay && <PayDebtDialog open onClose={() => setPay(false)} />}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { Disputes } from '@/features/shared/AccountTools'
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -272,6 +273,7 @@ export function ParcelExperience({ parcelId }: { parcelId: string }) {
           </form>
         )}
       </Card>
+      <Disputes parcelId={parcelId} />
       {value.canRepeat && (
         <Link to={`/client/nouveau?source=${parcelId}`}>
           Envoyer un colis similaire

@@ -40,10 +40,10 @@ export function useSupportContact(): {
 } {
   const { data } = usePublicConfig()
   return {
-    email: data?.support?.email ?? '',
-    phone: data?.support?.phone ?? '',
+    email: data?.support?.email?.trim() ?? '',
+    phone: data?.support?.phone?.trim() ?? '',
     technicalEmail: data?.support?.technicalEmail ?? '',
-    technicalPhone: data?.support?.technicalPhone ?? '',
+    technicalPhone: data?.support?.technicalPhone?.trim() ?? '',
     responseTime: data?.support?.responseTime ?? '',
     availability: data?.support?.availability ?? '',
   }

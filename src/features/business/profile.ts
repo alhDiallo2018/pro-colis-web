@@ -13,7 +13,37 @@ export interface Profile {
   reviewNote: string | null
 }
 
+export interface Plan {
+  code: 'business' | 'driver'
+  priceXof: number
+  durationDays: number
+  revision: number
+  enabled: boolean
+}
+
+export interface Membership extends Plan {
+  paid: boolean
+  active: boolean
+  expiresAt: string | null
+}
+
+export function hasProfessional(data?: ProfileResponse) {
+  return data?.profile?.status === 'approved' && data.membership?.active === true
+}
+
+export function useDriverMembership() {
+  const user = useAuthStore(s => s.user)
+  return useQuery({
+    queryKey: ['driver-membership', user?.id],
+    queryFn: async () => (await api.get<{membership: Membership}>('/me/membership')).data.membership,
+    enabled: user?.role === 'driver',
+    refetchOnWindowFocus: 'always', refetchOnReconnect: 'always',
+    staleTime: 10000, refetchInterval: 30000, retry: 1,
+  })
+}
+
 export interface ProfileResponse {
+  membership: Membership
   profile: Profile | null
   requireApproval: boolean
 }

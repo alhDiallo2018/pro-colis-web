@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Avatar, Badge, Button, Icon, SegmentedControl, Select, StatBox } from '@/ds'
@@ -161,9 +162,9 @@ function TicketRow({ ticket, onOpen }: { ticket: SupportTicket; onOpen: () => vo
  * que d'un décompte local : la liste est paginée, elle ne voit pas tout.
  */
 export function TicketsScreen() {
-  const [status, setStatus] = useState('all')
-  const [priority, setPriority] = useState('all')
-  const [mineOnly, setMineOnly] = useState(false)
+  const [status, setStatus] = usePageState('status', 'all')
+  const [priority, setPriority] = usePageState('priority', 'all')
+  const [mineOnly, setMineOnly] = usePageState('mineOnly', false)
   const [openTicketId, setOpenTicketId] = useState<string | null>(null)
 
   const stats = useSupportTechniqueStats()

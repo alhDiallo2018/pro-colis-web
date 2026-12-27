@@ -124,26 +124,15 @@ function updateMetaThemeColor(color: string): void {
   if (meta.content !== color) meta.content = color
 }
 
-/** Remplace le `<link rel="icon">` principal. On garde les autres (`type=svg`,
- *  `apple-touch-icon`) intacts : ils représentent des formats différents.
- *  Pas de nettoyage si l'URL est identique, pour éviter un rechargement inutile. */
+/** Une seule icône d'onglet, indépendante de celle de l'écran d'accueil iOS.
+ * Le navigateur déduit le format du fichier, y compris après un changement
+ * d'URL par l'administrateur (ICO, PNG ou SVG). */
 function updateFavicon(href: string): void {
-  // Préférer un `<link rel="icon">` sans `type=svg` pour écraser le favicon
-  // par défaut pointant vers `/logo-procolis.png`.
-  const selectors = [
-    'link[rel="icon"][type="image/png"]',
-    'link[rel="icon"]:not([type="image/svg+xml"])',
-  ]
-  let link: HTMLLinkElement | null = null
-  for (const selector of selectors) {
-    link = document.querySelector<HTMLLinkElement>(selector)
-    if (link) break
-  }
+  let link = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (!link) {
     link = document.createElement('link')
     link.rel = 'icon'
     document.head.appendChild(link)
   }
-  if (link.href.endsWith(href) || link.getAttribute('href') === href) return
-  link.setAttribute('href', href)
+  if (link.getAttribute('href') !== href) link.href = href
 }

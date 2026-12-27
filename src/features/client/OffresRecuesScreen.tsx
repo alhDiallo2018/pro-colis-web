@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import { Avatar, Badge, Button, Dialog, Icon, Select, Toast } from '@/ds'
 import { QueryState } from '@/components/QueryState'
@@ -23,8 +24,8 @@ const AVAILABILITY_LABELS: Record<string, string> = {
 
 export function OffresRecuesScreen() {
   const query = useReceivedBids()
-  const [parcelFilter, setParcelFilter] = useState('')
-  const [sort, setSort] = useState('recent')
+  const [parcelFilter, setParcelFilter] = usePageState('parcelFilter', '')
+  const [sort, setSort] = usePageState('sort', 'recent')
   const allBids = query.data ?? []
   const parcels = [...new Map(allBids.map(b => [b.parcelId, b.parcel?.trackingNumber ?? b.parcelId])).entries()]
   const bids = allBids

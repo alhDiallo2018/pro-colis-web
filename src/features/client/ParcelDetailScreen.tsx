@@ -1,3 +1,7 @@
+import { Insurance } from '@/features/experience/Quotes'
+import { Customs } from '@/features/experience/Customs'
+import { ParcelDispatch } from '@/features/transport/Dispatch'
+import { useAuthStore } from '@/store/auth'
 import { ParcelExperience } from '@/features/experience/ParcelExperience'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -11,8 +15,7 @@ import { EditParcelDialog } from './EditParcelDialog'
 import { CancellationDialog } from '@/components/CancellationDialog'
 import { ProposalStatusCard } from './ProposalStatusCard'
 import { isParcelEditable } from './parcelEditable'
-import { createPaydunyaPayment } from '@/lib/api/paydunya'
-import { estimate } from '@/lib/api/commission'
+import { ParcelPayment } from './ParcelPayment'
 import { buildSteps } from './parcelSteps'
 import { formatDate, formatFcfa, formatWeight, toStatusKey } from '@/lib/format'
 
@@ -26,6 +29,7 @@ export function ParcelDetailScreen() {
   const query = useParcel(parcelId)
   const { refetch } = query
   const parcel = query.data
+  const userId = useAuthStore(s => s.user?.id)
   const showCode = !!parcel && IN_TRANSIT_STATUSES.includes(parcel.status)
   const deliveryCode = useDeliveryCode(parcelId, showCode)
   const [editing, setEditing] = useState(false)
@@ -34,7 +38,7 @@ export function ParcelDetailScreen() {
 
   useEffect(() => {
     const paymentStatus = searchParams.get('payment')
-    if (paymentStatus === 'success' || paymentStatus === 'cancelled') {
+    if (paymentStatus === 'success' || paymentStatus === 'cancelled' || paymentStatus === 'pending') {
       refetch()
     }
   }, [refetch, searchParams])
@@ -132,11 +136,16 @@ export function ParcelDetailScreen() {
               />
             </div>
 
+            {parcel.status === 'pending' && parcel.senderId === userId && !parcel.driverId && <>
+              {searchParams.get('recherche') === 'verifier' && <Toast tone="warning" message="Colis créé. Vérifiez la recherche ci-dessous avant de la relancer." />}
+              <ParcelDispatch weight={parcel.weight} key={parcel.id} id={parcel.id} price={parcel.price} />
+            </>}
+            {userId && parcel.senderId === userId && !['delivered', 'cancelled'].includes(parcel.status) &&
+              <Insurance key={'insurance-' + parcel.id} id={parcel.id} type={parcel.type} />}
+            {userId && parcel.senderId === userId && <Customs key={'customs-' + parcel.id} id={parcel.id} canSign />}
             <ParcelExperience key={`${parcel.id}-${parcel.status}`} parcelId={parcel.id} />
 
-            {parcel.price && parcel.price > 0 && parcel.paymentStatus !== 'completed' && (
-              <PaydunyaPayCard parcelId={parcel.id} amount={parcel.price} trackingNumber={parcel.trackingNumber} />
-            )}
+            <ParcelPayment key={parcel.id} parcel={parcel} />
 
             {showCode && (
               <section className="cm-receive-code" aria-label="Code de réception">
@@ -216,65 +225,6 @@ export function ParcelDetailScreen() {
         )}
       </QueryState>
     </div>
-  )
-}
-
-function PaydunyaPayCard({ parcelId, amount, trackingNumber }: { parcelId: string; amount: number; trackingNumber: string }) {
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [commissionInfo, setCommissionInfo] = useState<{ commission: number; netAmount: number; percentage: number } | null>(null)
-
-  useEffect(() => {
-    if (amount > 0) {
-      estimate(amount).then((e) => setCommissionInfo({ commission: e.commission, netAmount: e.netAmount, percentage: e.percentage })).catch(() => {})
-    }
-  }, [amount])
-
-  const pay = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const result = await createPaydunyaPayment('parcel', { parcelId, amount })
-      window.location.href = result.paymentUrl
-    } catch (e) {
-      setError((e as Error)?.message ?? 'Erreur lors de la création du paiement')
-      setLoading(false)
-    }
-  }
-
-  return (
-    <Card>
-      <h2 style={{ margin: '0 0 8px', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 'var(--fs-h3)', color: 'var(--text-strong)' }}>
-        Paiement
-      </h2>
-      <p style={{ margin: '0 0 14px', fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', wordBreak: 'break-word' }}>
-        Paiement de {formatFcfa(amount)} pour le colis {trackingNumber}
-      </p>
-
-      {commissionInfo && (
-        <div
-          style={{
-            background: 'var(--amber-50)',
-            borderRadius: 'var(--radius-md)',
-            padding: '12px 14px',
-            border: '1px solid var(--amber-100)',
-            marginBottom: 14,
-            fontSize: 13,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ color: 'var(--text-muted)' }}>Commission plateforme ({commissionInfo.percentage}%)</span>
-            <span style={{ fontWeight: 700, color: 'var(--red-600)' }}>- {formatFcfa(commissionInfo.commission)}</span>
-          </div>
-        </div>
-      )}
-
-      {error && <Toast tone="error" message={error} />}
-
-      <Button icon="payments" loading={loading} onClick={pay} style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        Payer {formatFcfa(amount)} avec PayDunya
-      </Button>
-    </Card>
   )
 }
 

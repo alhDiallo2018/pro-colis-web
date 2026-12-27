@@ -1,4 +1,7 @@
-import { useBusinessProfile } from '@/features/business/profile'
+import { InternationalEstimate } from './Quotes'
+import { ImportExamples } from '@/components/Examples'
+import { usePageState } from "@/lib/pageState";
+import { hasProfessional, useBusinessProfile } from '@/features/business/profile'
 import { parseShipmentLines } from "./shipmentLines";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -18,8 +21,8 @@ import { useLimits } from "@/lib/usePublicConfig";
 import "./experience.css";
 
 export function WorkspaceScreen() {
-  const professional = useBusinessProfile().data?.profile?.status === 'approved';
-  const [page, setPage] = useState(1);
+  const professional = hasProfessional(useBusinessProfile().data);
+  const [page, setPage] = usePageState("page", 1);
   const query = useQuery({
     queryKey: ["shipment-workspace", page],
     queryFn: () => workspace(page),
@@ -97,20 +100,19 @@ export function WorkspaceScreen() {
           <Button onClick={() => query.refetch()}>Réessayer</Button>
         </Card>
       )}
+      <InternationalEstimate />
       {query.isLoading && <p role="status">Chargement…</p>}
       {professional && <>
       <Card>
-        <h2>Import groupé direct (CSV)</h2>
+        <h2>Envoi groupé sur un même trajet</h2>
         <p>
-          Importez un fichier CSV pour publier plusieurs colis d&apos;un seul coup.
+          Publiez jusqu’à 200 colis avec un fichier Excel ou CSV.
           Choisissez le trajet commun puis vérifiez le résultat de chaque ligne.
         </p>
         <Button icon="upload_file" onClick={() => setBulkOpen(true)}>
-          Importer un CSV
+          Importer des colis
         </Button>
-        <p style={{ fontSize: "var(--fs-xs)", color: "var(--text-muted)" }}>
-          Format : <code>destinataire;téléphone;description;poids(kg);adresse(optionnelle)</code>
-        </p>
+        <ImportExamples kind="colis" limit={200} />
       </Card>
       {bulkOpen && <CsvBulkImportDialog open onClose={() => setBulkOpen(false)} />}
       </>}
@@ -121,6 +123,7 @@ export function WorkspaceScreen() {
           Collez jusqu’à 50 lignes. Chaque colis sera relu dans le formulaire
           habituel avant sa publication.
         </p>
+        <ImportExamples kind="colis" limit={50} />
         <label className="experience-stack">
           Importer un fichier CSV ou Excel (.xlsx)
           <input
@@ -213,7 +216,7 @@ export function WorkspaceScreen() {
           </div>
         )}
         </> : <h2>Mes brouillons</h2>}
-        {!!query.data?.drafts.length && (
+        {!!query.data?.drafts?.length && (
           <p role="status">
             {query.data.drafts.filter((d) => d.completedParcelId).length} /{" "}
             {query.data.drafts.length} colis publiés dans votre liste.
@@ -424,7 +427,7 @@ export function WorkspaceScreen() {
         <h2>Historique et reçus</h2>
         <p>Les reçus apparaissent après confirmation du paiement.</p>
         <Link to="/client/colis">Consulter tous mes envois</Link>
-        {query.data?.receipts.length === 0 && (
+        {query.data?.receipts?.length === 0 && (
           <p>Aucun paiement confirmé sur cette page.</p>
         )}
         {(query.data?.receipts ?? []).map((r) => (

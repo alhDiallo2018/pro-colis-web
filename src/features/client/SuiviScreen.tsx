@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { usePageState } from '@/lib/pageState'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, EmptyState, Icon, IconButton, Input, Stepper, Tag } from '@/ds'
 import { QrCode } from '@/components/QrCode'
@@ -36,16 +36,10 @@ export function SuiviScreen() {
     searchParams.get('title'),
   )
   const trackingNumber = params.trackingNumber ?? searchParams.get('tracking') ?? sharedTracking ?? undefined
-  const [input, setInput] = useState(trackingNumber ?? '')
-  const [tracking, setTracking] = useState(trackingNumber?.trim().toUpperCase() ?? '')
+  const [input, setInput] = usePageState('input', trackingNumber ?? '')
+  const [tracking, setTracking] = usePageState('tracking', trackingNumber?.trim().toUpperCase() ?? '')
   const query = useTrackParcel(tracking, !!tracking)
   const parcel = query.data
-
-  useEffect(() => {
-    if (!trackingNumber) return
-    setInput(trackingNumber)
-    setTracking(trackingNumber.trim().toUpperCase())
-  }, [trackingNumber])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()

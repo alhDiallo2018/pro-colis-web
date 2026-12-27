@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar, Badge, Icon } from '@/ds'
@@ -36,8 +37,8 @@ function roleLabel(role?: string) {
 export function ModerationScreen() {
   const qc = useQueryClient()
   const isMobile = useIsMobile()
-  const [search, setSearch] = useState('')
-  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = usePageState('search', '')
+  const [searchInput, setSearchInput] = usePageState('searchInput', '')
   const [selected, setSelected] = useState<ModerationConversation | null>(null)
 
   const conversationsQuery = useQuery({

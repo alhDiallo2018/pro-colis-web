@@ -13,7 +13,9 @@
  * jamais l'UI.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { CustomSocialEditor, SiteRowsEditor, SocialEditor } from './SiteEditors'
+import { SITE_SECTIONS } from './siteSections'
+import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Icon, Input, Select, Switch, Textarea, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -46,7 +48,7 @@ interface FieldInputProps {
 
 /** Rendu générique d'un champ selon son `kind`. */
 function FieldInput({ field, value, error, onChange }: FieldInputProps) {
-  const sharedLabel = (
+  const sharedLabel = !field.key.startsWith('site.') && (
     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <code style={{ fontSize: 11, color: 'var(--text-muted)' }}>{field.key}</code>
     </span>
@@ -56,6 +58,12 @@ function FieldInput({ field, value, error, onChange }: FieldInputProps) {
   ) : undefined
 
   switch (field.kind) {
+    case 'social':
+      return <SocialEditor field={field} value={value} error={error} onChange={onChange} />
+    case 'custom-social':
+      return <CustomSocialEditor field={field} value={value} error={error} onChange={onChange} />
+    case 'rows':
+      return <SiteRowsEditor field={field} value={value} error={error} onChange={onChange} />
     case 'boolean':
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -146,13 +154,14 @@ function FieldInput({ field, value, error, onChange }: FieldInputProps) {
           max={field.max}
         />
       )
+    case 'lines':
     case 'textarea':
       return (
         <Textarea
           label={field.label}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          rows={3}
+          rows={field.kind === 'lines' ? Math.min(12, value.split('\n').length + 2) : 3}
           help={field.description}
           error={error}
         />
@@ -231,6 +240,7 @@ function SectionForm({
       title={
         <button
           type="button"
+          aria-expanded={open}
           onClick={onToggle}
           style={{
             display: 'flex',
@@ -282,7 +292,7 @@ function SectionForm({
               onChange={(next) => onChange(field.key, next)}
             />
           ))}
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
             <Button
               icon="save"
               loading={saving}
@@ -292,7 +302,7 @@ function SectionForm({
               Enregistrer ({dirtyCount})
             </Button>
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Les changements s'appliquent immédiatement (cache invalidé).
+              Les modifications seront publiées dès l’enregistrement.
             </span>
           </div>
         </div>
@@ -367,17 +377,17 @@ export function SystemConfigPage() {
     staleTime: 0,
   })
 
-  // État formulaire : valeur courante par clé + valeurs initiales (pour détecter le "dirty").
-  const [values, setValues] = useState<Record<string, string>>({})
-  const [original, setOriginal] = useState<Record<string, string>>({})
+  // Garder les brouillons à part pour ne pas écraser les autres sections
+  // lorsqu'une sauvegarde provoque un nouveau chargement depuis l'API.
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [website, setWebsite] = useState(true)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({ auth: true })
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({ auth: true, social: true })
   const [saving, setSaving] = useState<string | null>(null)
   const [toast, setToast] = useState<ToastMsg>(null)
 
-  // Dès que la query a chargé, initialise les formulaires avec les valeurs DB.
-  useEffect(() => {
-    if (!query.data) return
+  const original = useMemo<Record<string, string>>(() => {
+    if (!query.data) return {}
     const byKey: Record<string, SystemConfigKey> = Object.fromEntries(
       query.data.keys.map((k) => [k.key, k]),
     )
@@ -385,16 +395,21 @@ export function SystemConfigPage() {
     for (const section of SYSTEM_CONFIG_SECTIONS) {
       for (const field of section.fields) {
         const row = byKey[field.key]
-        next[field.key] = row ? stringifyFieldValue(field, row.value) : ''
+        const fallback = query.data.defaults?.[field.key] ?? field.defaultValue
+        next[field.key] = stringifyFieldValue(field, row ? row.value : fallback)
       }
     }
-    setValues(next)
-    setOriginal(next)
-    setErrors({})
+    return next
   }, [query.data])
+  const values = useMemo(() => ({ ...original, ...drafts }), [original, drafts])
 
   const handleChange = (key: string, raw: string) => {
-    setValues((v) => ({ ...v, [key]: raw }))
+    setDrafts(current => {
+      const next = { ...current }
+      if (raw === original[key]) delete next[key]
+      else next[key] = raw
+      return next
+    })
     // Nettoie l'erreur dès que l'utilisateur modifie.
     setErrors((e) => {
       if (!e[key]) return e
@@ -406,6 +421,15 @@ export function SystemConfigPage() {
 
   const toggleSection = (id: string) => {
     setOpenSections((s) => ({ ...s, [id]: !s[id] }))
+  }
+
+  const refreshConfig = async () => {
+    // Les autres onglets du même navigateur rechargent aussi les données publiques.
+    try { localStorage.setItem('procolis:config-updated', String(Date.now())) } catch { /* stockage bloqué */ }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['public', 'config'] }),
+      queryClient.invalidateQueries({ queryKey: ['super-admin', 'system-config'] }),
+    ])
   }
 
   const handleSave = async (section: SectionDef) => {
@@ -438,25 +462,18 @@ export function SystemConfigPage() {
     setSaving(section.id)
     try {
       const result = await batchUpdateSystemConfig(updates)
-      // Met à jour les "originaux" avec les nouvelles valeurs envoyées.
-      setOriginal((o) => {
-        const next = { ...o }
-        for (const u of updates) next[u.key] = values[u.key] ?? ''
-        return next
-      })
       // Invalide /public/config pour que les hooks consommateurs (useBranding,
       // useTimings, useLimits, useSupportContact, …) refetchent les nouvelles
       // valeurs immédiatement. La query admin est également reseed pour
       // refléter le `updatedAt`.
-      await queryClient.invalidateQueries({ queryKey: ['public', 'config'] })
-      await queryClient.invalidateQueries({ queryKey: ['super-admin', 'system-config'] })
-      setToast({
-        tone: 'success',
-        text:
-          result.cacheInvalidatedGroups.length > 0
-            ? `${result.count} clé(s) enregistrée(s) — caches ${result.cacheInvalidatedGroups.join(', ')} invalidés.`
-            : `${result.count} clé(s) enregistrée(s).`,
+      await refreshConfig()
+      setDrafts(current => {
+        const next = { ...current }
+        // L’utilisateur peut avoir continué à saisir pendant la requête.
+        for (const { key } of updates) if (next[key] === values[key]) delete next[key]
+        return next
       })
+      setToast({ tone: 'success', text: result.count === 1 ? 'Modification enregistrée.' : result.count + ' modifications enregistrées.' })
     } catch (err) {
       setToast({
         tone: 'error',
@@ -470,8 +487,7 @@ export function SystemConfigPage() {
   const handleDelete = async (key: string) => {
     try {
       await deleteSystemConfigKey(key)
-      await queryClient.invalidateQueries({ queryKey: ['public', 'config'] })
-      await queryClient.invalidateQueries({ queryKey: ['super-admin', 'system-config'] })
+      await refreshConfig()
       setToast({ tone: 'success', text: `Clé « ${key} » supprimée.` })
     } catch (err) {
       setToast({
@@ -480,6 +496,12 @@ export function SystemConfigPage() {
       })
     }
   }
+
+  // La marque et les contacts existaient déjà dans les réglages de la
+  // plateforme. Afficher les mêmes formulaires dans les deux onglets.
+  const visibleSections = SYSTEM_CONFIG_SECTIONS.filter(section =>
+    SITE_SECTIONS.includes(section) === website || ['branding', 'support'].includes(section.id),
+  )
 
   // Résumé du nombre de clés modifiées global (pour un indicateur header).
   const totalDirty = useMemo(() => {
@@ -496,9 +518,7 @@ export function SystemConfigPage() {
         <div className="cm-page-head-body">
           <h1>Configuration système</h1>
           <p className="cm-page-head-sub">
-            Édition en runtime de toutes les clés `SystemConfig` (branding, timings, limites,
-            commission, support, légal…). Les changements prennent effet immédiatement grâce à
-            l'invalidation automatique des caches mémoire.
+            Modifiez les contenus publics et les paramètres de la plateforme. Enregistrez chaque section séparément.
             {totalDirty > 0 && (
               <span style={{ marginLeft: 8, color: 'var(--color-warning)', fontWeight: 600 }}>
                 — {totalDirty} modification{totalDirty > 1 ? 's' : ''} non enregistrée{totalDirty > 1 ? 's' : ''}
@@ -515,7 +535,11 @@ export function SystemConfigPage() {
         onRetry={() => void query.refetch()}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {SYSTEM_CONFIG_SECTIONS.map((section) => (
+          <div role="group" aria-label="Catégorie de configuration" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Button variant={website ? 'primary' : 'secondary'} aria-pressed={website} onClick={() => setWebsite(true)}>Site public</Button>
+            <Button variant={website ? 'secondary' : 'primary'} aria-pressed={!website} onClick={() => setWebsite(false)}>Plateforme</Button>
+          </div>
+          {visibleSections.map((section) => (
             <SectionForm
               key={section.id}
               section={section}
@@ -529,7 +553,7 @@ export function SystemConfigPage() {
               onToggle={() => toggleSection(section.id)}
             />
           ))}
-          {query.data && <RawKeysPanel keys={query.data.keys} onDelete={handleDelete} />}
+          {!website && query.data && <RawKeysPanel keys={query.data.keys} onDelete={handleDelete} />}
         </div>
       </QueryState>
 

@@ -3,6 +3,8 @@ import { api } from './client'
 import type { ListParams, User } from './types'
 
 export interface AdvertisementOffer {
+  boardingStop?: {order:number; label?:string|null}|null
+  dropOffStop?: {order:number; label?:string|null}|null
   id: string
   advertisementId: string
   journeySegment?: {pickup: {name:string}; dropoff: {name:string}} | null
@@ -30,7 +32,33 @@ export interface AdvertisementOffer {
   createdAt?: string
 }
 
+export interface PickupPlan {
+  window: { zoneId: string; openUntil: string; closed: boolean } | null
+  legs: Array<{ zoneId: string; until: number; remainingKg: number | null }>
+}
+export interface JourneyOffer {
+  price: number
+  message?: string
+  parcelId?: string
+  requestId?: string
+  newParcel?: {
+    departureZoneId: string
+    arrivalZoneId: string
+    receiverName: string
+    receiverPhone: string
+    description: string
+    weight: number
+    paymentChannel: 'platform' | 'cash'
+  }
+}
+
+export async function setPickupWindow(id: string, zoneId: string, action: 'open' | 'close') {
+  await api.post(`/advertisements/${id}/pickup-window`, { zoneId, action })
+}
+
 export interface Advertisement {
+  pickupPlan?: PickupPlan | null
+  matchingSegment?: { from: number; to: number } | null
   itinerary?: Itinerary | null
   /** Mots du serveur : ligne, opérateur (Tata, Dem Dikk…), véhicule et arrêts. */
   searchText?: string
@@ -65,7 +93,22 @@ export interface Advertisement {
   createdAt?: string
 }
 
+export interface DepartureDriver {
+  id: string
+  fullName: string
+  phone: string
+  garageName?: string
+  vehicle: { id: string; model: string; type: string; capacity: number; serviceType: 'gp' | 'shuttle' | 'trip' }
+}
+
+export async function departureDrivers(q: string) {
+  const { data } = await api.get<{ drivers: DepartureDriver[] }>('/staff/departure-drivers', { params: { q } })
+  return data.drivers
+}
+
 export interface CreateAdvertisementPayload {
+  transitLineId?: string
+  driverId?: string
   itinerary?: Itinerary
   vehicleId?: string
   departureCity?: string
@@ -109,7 +152,7 @@ export async function close(advertisementId: string): Promise<void> {
 /** Client : proposer un colis / un prix sur l'annonce d'un chauffeur. */
 export async function createOffer(
   advertisementId: string,
-  payload: { price: number; message?: string; parcelId?: string },
+  payload: JourneyOffer,
 ): Promise<AdvertisementOffer> {
   const { data } = await api.post(`/advertisements/${advertisementId}/offers`, payload)
   return data.offer ?? data.data
@@ -253,4 +296,14 @@ export async function fetchReachedStops(advertisementId: string): Promise<Reache
       }
     }),
   }
+}
+
+/** PIN privé distinct du QR public de l’arrêt et du code de livraison finale. */
+export async function issuePickupPin(adId: string, offerId: string): Promise<{pin: string; expiresAt: string}> {
+  const { data } = await api.post(`/advertisements/${adId}/offers/${offerId}/pickup-pin`, {})
+  return data.data?.pin ? data.data : data
+}
+
+export async function confirmTripPickup(parcelId: string, pickupPin: string) {
+  await api.put(`/driver/parcels/${parcelId}/pickup`, { pickupPin })
 }

@@ -1,3 +1,5 @@
+import { usePageState } from '@/lib/pageState'
+import { useSiteContent } from '@/features/marketing/useSiteContent'
 import { HelpGuides } from '@/features/experience/HelpGuides'
 import { useState } from 'react'
 import { Card, Icon } from '@/ds'
@@ -78,9 +80,10 @@ function FaqTile({ item, isLast }: { item: FaqItem; isLast: boolean }) {
 }
 
 export function HelpScreen() {
+    const site = useSiteContent()
     const support = useSupportContact()
     const publicConfig = usePublicConfig()
-    const [query, setQuery] = useState('')
+    const [query, setQuery] = usePageState('query', '')
     const topics = publicConfig.data?.help?.topics ?? []
     const faqs = publicConfig.data?.help?.faqs ?? []
 
@@ -108,14 +111,14 @@ export function HelpScreen() {
                     color: 'var(--text-strong)',
                     marginBottom: 8
                 }}>
-                    Centre d'aide
+                    {site.helpTitle}
                 </h1>
                 <p style={{
                     fontSize: 16,
                     color: 'var(--text-muted)',
                     margin: 0
                 }}>
-                    Trouvez des réponses à vos questions sur SendProColis
+                    {site.helpLead}
                 </p>
             </div>
 

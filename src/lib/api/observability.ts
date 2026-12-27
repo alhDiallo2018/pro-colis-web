@@ -1,3 +1,4 @@
+import { requireLists, incompleteResponse } from './response'
 import { api } from './client'
 import type { Pagination, Role } from './types'
 
@@ -108,13 +109,15 @@ function toQueryParams(filters: LogFilters): Record<string, string | number> {
 
 export async function observabilitySummary(filters: LogFilters = {}): Promise<ObservabilitySummary> {
   const { data } = await api.get('/super-admin/observability/summary', { params: toQueryParams(filters) })
-  return data.summary ?? data.data
+  const summary = (data.summary ?? data.data) as ObservabilitySummary
+  if (!summary?.byLevel || !summary.bySource) throw incompleteResponse('le résumé des journaux')
+  return requireLists(summary, 'le résumé des journaux', 'services')
 }
 
 export async function observabilityLogs(filters: LogFilters = {}): Promise<LogList> {
   const { data } = await api.get('/super-admin/observability/logs', { params: toQueryParams(filters) })
   return {
-    logs: data.logs ?? [],
+    logs: requireLists(data, 'les journaux', 'logs').logs,
     page: data.page ?? { limit: filters.limit ?? 50, hasMore: false, nextCursor: null },
   }
 }

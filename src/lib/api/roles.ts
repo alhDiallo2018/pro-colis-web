@@ -46,9 +46,9 @@ export async function driverDeliver(parcelId: string, payload: DeliverPayload): 
 }
 
 // --- Garage admin ---
-export async function garageParcels(params: ListParams = {}): Promise<ParcelList> {
+export async function garageParcels(params: ListParams = {}): Promise<ParcelList & { counts?: { unassigned: number } }> {
   const { data } = await api.get('/garage-admin/parcels', { params })
-  return { parcels: data.parcels ?? [], pagination: data.pagination }
+  return { parcels: data.parcels ?? [], pagination: data.pagination, counts: data.counts }
 }
 
 export async function garageDrivers(): Promise<User[]> {
@@ -125,6 +125,7 @@ export async function adminUpdateUserStatus(userId: string, status: 'active' | '
 }
 
 export interface AdminUserPayload {
+  garageId?: string | null
   fullName: string
   phone: string
   email?: string | null

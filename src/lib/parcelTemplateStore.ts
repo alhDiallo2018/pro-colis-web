@@ -15,7 +15,7 @@
  * la fonctionnalité est optionnelle, elle ne doit jamais bloquer la création d'un colis.
  */
 
-export type ParcelTemplateMode = 'free' | 'driver'
+export type ParcelTemplateMode = 'free' | 'driver' | 'tiak'
 
 export interface ParcelTemplateData {
   departureZoneId?: string | null

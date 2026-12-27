@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useState, type ChangeEvent } from 'react'
 import { Badge, SegmentedControl, Select } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -61,9 +62,9 @@ function MobileField({ label, children }: { label: string; children: React.React
 
 export function PaymentsPage() {
   const isMobile = useIsMobile()
-  const [status, setStatus] = useState('')
-  const [method, setMethod] = useState('')
-  const [page, setPage] = useState(1)
+  const [status, setStatus] = usePageState('status', '')
+  const [method, setMethod] = usePageState('method', '')
+  const [page, setPage] = usePageState('page', 1)
   const [detail, setDetail] = useState<AdminPayment | null>(null)
 
   const params: ListParams = { page, limit: 20 }

@@ -15,7 +15,6 @@ vi.mock('./hooks', () => ({
 
 vi.mock('./CommissionDebtNotice', () => ({ CommissionDebtNotice: () => null }))
 vi.mock('./ProposalsPanel', () => ({ ProposalsPanel: () => null }))
-vi.mock('./PayCommissionDialog', () => ({ PayCommissionDialog: () => null }))
 vi.mock('./DeclareCashDialog', () => ({ DeclareCashDialog: () => null }))
 vi.mock('./DriverCancelDialog', () => ({ DriverCancelDialog: () => null }))
 vi.mock('@/components/ParcelDetailDialog', () => ({ ParcelDetailDialog: () => null }))

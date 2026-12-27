@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAnnonce } from './hooks'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Badge, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
 import * as adsApi from '@/lib/api/advertisements'
@@ -14,17 +15,13 @@ export function TripDetailScreen() {
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
 
-  const { data: trip, isLoading, error } = useQuery({
-    queryKey: ['advertisement', advertisementId],
-    queryFn: () => adsApi.detail(advertisementId!),
-    enabled: !!advertisementId,
-  })
+  const { data: trip, isLoading, error } = useAnnonce(advertisementId)
 
   const audioRef = useMemo(() => (trip?.audioUrl ? new Audio(trip.audioUrl) : null), [trip?.audioUrl])
   const closeTrip = useMutation({
     mutationFn: () => adsApi.close(advertisementId!),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['advertisements'] })
+      queryClient.invalidateQueries({ queryKey: ['annonces'] })
       queryClient.invalidateQueries({ queryKey: ['driver', 'advertisements'] })
       navigate('/driver/annonces')
     },
@@ -66,6 +63,7 @@ export function TripDetailScreen() {
   const description = trip.description?.trim() || ''
   const price = trip.proposedPrice
   const availableWeight = trip.availableWeight ?? trip.maxWeight
+  const isOpen = trip.status ? trip.status === 'open' : trip.isActive
   const isOwnAd = user?.id === trip.driverId
   const hasOffer = trip.offers?.some((offer) => offer.clientId === user?.id) ?? false
 
@@ -165,7 +163,7 @@ export function TripDetailScreen() {
             <Row label="Date de départ" value={trip.departureAt ? formatDate(trip.departureAt) : 'Date flexible'} />
             <Row label="Poids disponible" value={availableWeight != null ? formatWeight(availableWeight) : 'Non spécifié'} />
             {trip.maxLength != null && <Row label="Dimensions max" value={`${trip.maxLength}×${trip.maxWidth ?? '—'}×${trip.maxHeight ?? '—'} cm`} />}
-            <Row label="Statut" value={<Badge tone={trip.isActive ? 'green' : 'neutral'}>{trip.isActive ? 'Actif' : 'Clôturé'}</Badge>} />
+            <Row label="Statut" value={<Badge tone={isOpen ? 'green' : 'neutral'}>{isOpen ? 'Actif' : 'Clôturé'}</Badge>} />
           </div>
         </Panel>
 
@@ -232,14 +230,14 @@ export function TripDetailScreen() {
             {trip.driverId && (
               <Button icon="forum" onClick={() => navigate('/client/messages')}>Contacter</Button>
             )}
-            {trip.isActive && (
+            {isOpen && (
               <Button variant="amber" icon={hasOffer ? 'forum' : 'gavel'} onClick={() => navigate(`/client/annonces/${trip.id}`)}>
-                {hasOffer ? 'Suivi offre' : 'Faire une offre'}
+                {trip.pickupPlan ? 'Remise au chauffeur' : hasOffer ? 'Suivi offre' : 'Faire une offre'}
               </Button>
             )}
           </>
         )}
-        {isOwnAd && trip.isActive && (
+        {isOwnAd && isOpen && (
           <Button variant="secondary" icon="cancel" loading={closeTrip.isPending} onClick={() => closeTrip.mutate()}>
             Clôturer l'annonce
           </Button>

@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { ParcelDetailDialog } from '@/components/ParcelDetailDialog'
 import { ZoneFilter } from '@/components/ZoneFilter'
 import { useZoneFilter } from '@/lib/useZoneFilter'
@@ -32,7 +33,7 @@ export function LibreServiceScreen() {
   const bidsQuery = useDriverBidsSent()
   const [offerTarget, setOfferTarget] = useState<Parcel | null>(null)
   const [detailTarget, setDetailTarget] = useState<Parcel | null>(null)
-  const [extraFilter, setExtraFilter] = useState<ExtraFilter>('none')
+  const [extraFilter, setExtraFilter] = usePageState<ExtraFilter>('extraFilter', 'none')
 
   const allParcels = useMemo(() => query.data?.parcels ?? [], [query.data])
   const {
@@ -48,7 +49,7 @@ export function LibreServiceScreen() {
     if (extraFilter === 'light') return zoneFiltered.filter((p) => (p.weight ?? Infinity) < lightKg)
     if (extraFilter === 'today') return zoneFiltered.filter((p) => isSameDay(p.createdAt))
     return zoneFiltered
-  }, [zoneFiltered, extraFilter])
+  }, [zoneFiltered, extraFilter, lightKg])
 
   const filterCounts: Record<ExtraFilter, number> = {
     none: zoneFiltered.length,

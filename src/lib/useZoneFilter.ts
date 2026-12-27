@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { usePageState } from './pageState'
 import { filterByHomeZone, getHomeZone, type RouteLike } from '@/lib/homeZone'
 import { useAuthStore } from '@/store/auth'
 
@@ -19,7 +20,7 @@ export function useZoneFilter<T extends RouteLike>(items: T[], defaultMode: Zone
   const user = useAuthStore((s) => s.user)
   const zone = getHomeZone(user)
   const hasZone = !!(zone.id || zone.name)
-  const [mode, setMode] = useState<ZoneFilterMode>(defaultMode)
+  const [mode, setMode] = usePageState<ZoneFilterMode>('zoneMode', defaultMode)
 
   // Un compte qui perd sa zone ne doit pas rester bloqué sur une liste vide.
   const effectiveMode: ZoneFilterMode = hasZone ? mode : 'all'

@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { ImportExamples } from '@/components/Examples'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Input, Toast, LineBadge } from '@/ds'
 import { api, ApiError } from '@/lib/api/client'
 import { useAuthStore } from '@/store/auth'
 import { queryClient } from '@/lib/queryClient'
-import { getTransitDraft, getTransitLine, type TransitLineSummary } from '@/lib/api/transit'
+import { getTransitDraft, type TransitLineSummary } from '@/lib/api/transit'
 import { TransitLinePicker } from './TransitLinePicker'
 import { departures, type RouteTemplate, type Schedule } from './domain'
 import { useLimits } from '@/lib/usePublicConfig'
@@ -37,7 +39,7 @@ function RouteCsvImport({ onImported }: { onImported: () => void }) {
     setPreview([])
     if (f.size > csvMaxBytes) {
       const limitKb = Math.round(csvMaxBytes / 1024)
-      setError(`Choisissez un fichier CSV de ${limitKb} Ko maximum.`)
+      setError(`Choisissez un fichier Excel ou CSV de ${limitKb} Ko maximum.`)
       setFile(null)
       return
     }
@@ -46,7 +48,7 @@ function RouteCsvImport({ onImported }: { onImported: () => void }) {
     try {
       setPreview(await sendCsv(f, true))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Impossible de lire le fichier CSV.')
+      setError(err instanceof ApiError ? err.message : 'Impossible de lire le fichier.')
       setFile(null)
     } finally { setBusy(false) }
   }
@@ -64,16 +66,24 @@ function RouteCsvImport({ onImported }: { onImported: () => void }) {
     } finally { setBusy(false) }
   }
 
-  const openByHash = typeof window !== 'undefined' && window.location.hash === '#route-import'
+  const location = useLocation()
+  const panel = useRef<HTMLDetailsElement>(null)
+  // Une nouvelle activation du même lien doit rouvrir le panneau, même si
+  // l'utilisateur l'a refermé à la main sans modifier l'URL.
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.open = location.hash === '#route-import'
+  }, [location])
+
   return (
-    <details id="route-import" className="transit-panel" style={{ padding: 14 }} open={openByHash}>
+    <details ref={panel} id="route-import" className="transit-panel" style={{ padding: 14 }}>
       <summary style={{ cursor: 'pointer', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-        Importer mes trajets (CSV)
+        Importer mes trajets (Excel ou CSV)
       </summary>
       <p className="transit-note" style={{ marginTop: 10 }}>
         Fichier de {Math.round(csvMaxBytes / 1024)} Ko maximum. Aperçu obligatoire avant publication.
       </p>
-      <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={onPick} disabled={busy} />
+      <ImportExamples kind="navettes" limit={50} />
+      <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv" onChange={onPick} disabled={busy} />
       {preview.length > 0 && (
         <>
           <p style={{ margin: '10px 0 4px', fontWeight: 600 }}>
@@ -112,6 +122,7 @@ function Planner({ owner }: { owner: string }) {
   })
   const [chosen, setChosen] = useState<RouteTemplate | null>(pending?.template ?? null)
   // La ligne de transit choisie : mémorisée pour afficher le badge opérateur dans l'UI.
+  const [loadingLine, setLoadingLine] = useState(false)
   const [transitLine, setTransitLine] = useState<TransitLineSummary | null>(null)
   const firstDate = pending ? new Date(pending.payload.departures[0].departureAt) : null
   const [first, setFirst] = useState(
@@ -167,12 +178,14 @@ function Planner({ owner }: { owner: string }) {
     // On matérialise la ligne comme un RouteTemplate temporaire pour réutiliser
     // la logique existante de publication (durée, horaires, capacité).
     try {
-      const [draft, detail] = await Promise.all([getTransitDraft(line.id), getTransitLine(line.id)])
-      const stops = draft.itinerary.stops.map((s, i) => ({
-        zoneId: s.zoneId,
-        name: detail.stops[i]?.label ?? detail.stops[i]?.zone?.name ?? '',
-        offsetMinutes: s.offsetMinutes,
-      }))
+      setLoadingLine(true)
+      const draft = await getTransitDraft(line.id)
+      const stops = draft.itinerary.stops.map(s => ({ ...s, name: s.name || 'Arrêt' }))
+      if (stops.length > 40) {
+        setTransitLine(null)
+        setError('Cette ligne dépasse 40 arrêts. Choisissez un tronçon dans Nouvelle annonce.')
+        return
+      }
       const template: RouteTemplate = {
         id: `transit:${line.id}`,
         name: `${line.operator.toUpperCase()} ${line.number} · ${line.origin} → ${line.destination}`,
@@ -183,8 +196,12 @@ function Planner({ owner }: { owner: string }) {
         },
       }
       selectTemplate(template)
-    } catch (e) {
-      setError('Catalogue indisponible. Utilise un trajet habituel ou l\'import CSV.')
+      setTransitLine(line)
+    } catch {
+      setTransitLine(null)
+      setError('Catalogue indisponible. Utilisez un trajet habituel ou importez un fichier Excel ou CSV.')
+    } finally {
+      setLoadingLine(false)
     }
   }
 
@@ -205,27 +222,15 @@ function Planner({ owner }: { owner: string }) {
       }
       localStorage.setItem(key, JSON.stringify(request))
       setPending(request)
-      // Templates de transit : gérés via l'endpoint Advertisement direct (pas RouteTemplate perso).
-      if (chosen.id.startsWith('transit:')) {
-        const transitLineId = chosen.id.replace('transit:', '')
-        for (const d of request.payload.departures) {
-          await api.post('/advertisements', {
-            transitLineId,
-            departureAt: d.departureAt,
-            availableWeight: request.payload.availableWeight,
-            itinerary: { ...chosen.data.itinerary, serviceType: 'shuttle' },
-          })
-        }
-      } else {
-        const { data } = await api.post(
-          `/driver/route-templates/${request.template.id}/departures`,
-          request.payload,
-        )
-        setMessage(`${data.count} départ(s) publié(s).`)
-      }
+      // Même transaction pour une ligne du catalogue et un trajet personnel.
+      // Le serveur reconstruit les terminus et déduplique le lot à la reprise.
+      const { data } = await api.post(
+        `/driver/route-templates/${request.template.id}/departures`,
+        request.payload,
+      )
+      setMessage(`${data.count} départ(s) publié(s).`)
       localStorage.removeItem(key)
       setPending(null); setChosen(null); setTransitLine(null)
-      setMessage((m) => m || `${request.payload.departures.length} départ(s) publié(s).`)
       await queryClient.invalidateQueries({ queryKey: ['driver', 'advertisements'] })
     } catch (e) {
       if (e instanceof ApiError && [400, 401, 403, 404, 409, 422].includes(e.status)) {
@@ -250,33 +255,33 @@ function Planner({ owner }: { owner: string }) {
 
       {message && <Toast tone="success" message={message} />}
 
-      {!pending && !chosen && (
-        <>
-          <TransitLinePicker value={transitLine} onChange={selectTransitLine} />
+      {loadingLine && <p role="status">Chargement des arrêts…</p>}
+      {!pending && !chosen && !loadingLine && (
+        <TransitLinePicker value={transitLine} onChange={selectTransitLine} />
+      )}
 
-          {!!templates.data?.length && (
-            <details className="transit-panel" style={{ padding: 14 }} open={!transitLine}>
-              <summary style={{ cursor: 'pointer', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                Mes trajets habituels ({templates.data.length})
-              </summary>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                {templates.data.map((t) => (
-                  <button
-                    className="transport-choice"
-                    key={t.id}
-                    onClick={() => selectTemplate(t)}
-                  >
-                    {t.name}
-                  </button>
-                ))}
-              </div>
-            </details>
-          )}
-
-          <RouteCsvImport
-            onImported={() => queryClient.invalidateQueries({ queryKey: ['route-templates', owner] })}
-          />
-        </>
+      {/* L'ancre reste disponible pendant l'édition et les trajets chargés
+          en différé ne décalent pas la cible une fois le défilement terminé. */}
+      <RouteCsvImport
+        onImported={() => queryClient.invalidateQueries({ queryKey: ['route-templates', owner] })}
+      />
+      {!pending && !chosen && !loadingLine && !!templates.data?.length && (
+        <details className="transit-panel" style={{ padding: 14 }} open={!transitLine}>
+          <summary style={{ cursor: 'pointer', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+            Mes trajets habituels ({templates.data.length})
+          </summary>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+            {templates.data.map((t) => (
+              <button
+                className="transport-choice"
+                key={t.id}
+                onClick={() => selectTemplate(t)}
+              >
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </details>
       )}
 
       {chosen && (
@@ -292,7 +297,7 @@ function Planner({ owner }: { owner: string }) {
                 {' '}durée ≈ {chosen.data.itinerary.stops.at(-1)!.offsetMinutes} min
               </div>
             </div>
-            <Button variant="secondary" onClick={() => { setChosen(null); setTransitLine(null) }}>
+            <Button variant="secondary" disabled={!!pending || busy} onClick={() => { setChosen(null); setTransitLine(null) }}>
               Changer
             </Button>
           </div>
@@ -326,7 +331,7 @@ function Planner({ owner }: { owner: string }) {
               <label>
                 <input type="checkbox" checked={reverse}
                   onChange={(e) => setReverse(e.target.checked)} />{' '}
-                Commencer dans le sens retour
+                {isTransit ? 'Commencer dans le sens inverse' : 'Commencer dans le sens retour'}
               </label>
               <label>
                 <input type="checkbox" checked={alternate}
@@ -337,6 +342,7 @@ function Planner({ owner }: { owner: string }) {
           )}
 
           <p className="transit-note">
+            {isTransit && 'Le sens inverse doit aussi être enregistré dans le catalogue. '}
             Prévoyez le temps de retour et de pause dans l'intervalle.
             Le suivi GPS s'active séparément pour chaque départ.
           </p>
@@ -345,7 +351,7 @@ function Planner({ owner }: { owner: string }) {
             {preview.map((d) => (
               <li key={d.departureAt}>
                 {new Date(d.departureAt).toLocaleString('fr-SN')} ·{' '}
-                {d.reverse ? 'Retour' : 'Aller'}
+                {isTransit ? (d.reverse ? 'Sens inverse' : 'Sens choisi') : (d.reverse ? 'Retour' : 'Aller')}
               </li>
             ))}
           </ol>

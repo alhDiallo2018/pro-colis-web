@@ -1,4 +1,5 @@
-import { useBusinessProfile } from '@/features/business/profile'
+import { AccountTools } from '@/features/shared/AccountTools'
+import { hasProfessional, useBusinessProfile } from '@/features/business/profile'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, StatBox } from '@/ds'
@@ -19,7 +20,8 @@ import { formatPoints } from '@/lib/format'
 import { useMyParcels } from './hooks'
 
 export function ProfilScreen() {
-  const business = useBusinessProfile().data?.profile
+  const data = useBusinessProfile().data
+  const business = data?.profile
   const user = useAuthStore((s) => s.user)
   const navigate = useNavigate()
   const stats = useMyStats()
@@ -54,7 +56,7 @@ export function ProfilScreen() {
           business?.status === 'rejected' ? 'Une mise à jour de votre dossier est nécessaire.' :
           'Importez plusieurs colis, regroupez vos envois et consultez vos relevés mensuels.'}</p>
         <Button variant="secondary" icon="business" onClick={() => navigate('/client/professionnel')}>
-          {business?.status === 'approved' ? 'Mon espace professionnel' : business ? 'Voir ma demande' : 'Passer à un compte professionnel'}
+          {hasProfessional(data) ? 'Mon espace professionnel' : business?.status === 'approved' ? 'Activer mon abonnement' : business ? 'Voir ma demande' : 'Passer à un compte professionnel'}
         </Button>
       </Card>
 
@@ -126,6 +128,7 @@ export function ProfilScreen() {
 
       <NotificationPreferencesSheet userEmail={user.email} userPhone={user.phone} />
 
+      <AccountTools />
       <SecurityCard />
 
       <DangerZoneCard />

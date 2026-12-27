@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, SegmentedControl, StatBox, StatusBadge, Textarea, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -58,12 +59,17 @@ export function CashDeclarationsPage() {
   const [rejectionReason, setRejectionReason] = useState('')
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string }>()
 
-  const query = useCashDeclarations(status)
+  const [params, setParams] = useSearchParams()
+  const parcelId = params.get('parcelId') || undefined
+  const [page, setPage] = useState(1)
+  const query = useCashDeclarations(status, page, parcelId)
+  const pages = Math.max(1, query.data?.pagination?.totalPages ?? 1)
   const validateMutation = useValidateCashDeclaration()
   const rejectMutation = useRejectCashDeclaration()
   const declarations = useMemo(
-    () => query.data?.declarations ?? [],
-    [query.data?.declarations],
+    // Un lien depuis une fiche ne doit jamais sélectionner une autre déclaration.
+    () => (query.data?.declarations ?? []).filter(d => !parcelId || (d.parcelId ?? d.parcel?.id) === parcelId),
+    [query.data?.declarations, parcelId],
   )
 
   // La sélection suit la liste après un changement de filtre ou une mutation :
@@ -118,8 +124,9 @@ export function CashDeclarationsPage() {
       <div className="cm-page-head">
         <div className="cm-page-head-body">
           <h1>Déclarations d'encaissement</h1>
-          <p className="cm-page-head-sub">Espèces déclarées par les chauffeurs, en attente de validation</p>
+          <p className="cm-page-head-sub">{parcelId ? 'Déclarations du colis sélectionné' : 'Espèces déclarées par les chauffeurs'}</p>
         </div>
+        {parcelId && <Button variant="secondary" onClick={() => { setParams({}); setPage(1) }}>Tous les colis</Button>}
       </div>
       <section
         style={{
@@ -170,15 +177,20 @@ export function CashDeclarationsPage() {
         size="sm"
         options={STATUS_OPTIONS}
         value={status}
-        onChange={(value) => setStatus(value as CashDeclarationStatus)}
+        onChange={(value) => { setStatus(value as CashDeclarationStatus); setPage(1) }}
       />
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
         <StatBox icon="pending_actions" tone="amber" value={declarations.length} label="Déclarations affichées" />
-        <StatBox icon="payments" tone="green" value={formatFcfa(totalAmount)} label="Montant cumulé" />
-        <StatBox icon="move_to_inbox" tone="neutral" value={senderPickupCount} label="Encaissées au départ" />
+        <StatBox icon="payments" tone="green" value={formatFcfa(totalAmount)} label="Montant affiché" />
+        <StatBox icon="move_to_inbox" tone="neutral" value={senderPickupCount} label="Au départ sur cette page" />
       </div>
 
+      {(pages > 1 || page > 1) && <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Précédent</Button>
+        <span>Page {page} sur {Math.max(page, pages)}</span>
+        <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Suivant</Button>
+      </div>}
       <QueryState
         isLoading={query.isLoading}
         isError={query.isError}

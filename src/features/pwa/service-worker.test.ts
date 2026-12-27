@@ -34,6 +34,9 @@ describe('service worker SendProColis', () => {
   it.each([
     [{ type: 'handover_initiated', url: '/driver/handovers/confirmer?handoverId=abc' }, '/driver/handovers/confirmer?handoverId=abc'],
     [{ type: 'handover_initiated', url: '/client/colis/abc' }, '/client/colis/abc'],
+    [{ type: 'dispatch_offer', url: '/dashboard' }, '/driver'],
+    [{ type: 'dispatch_countered', parcelId: 'p1' }, '/client/colis/p1'],
+    [{ type: 'dispatch_accepted', url: '/driver/missions', parcelId: 'p1' }, '/driver/missions'],
     [{ type: 'business_approved' }, '/client/professionnel'],
     [{ type: 'business_rejected', url: '//autre.test/dossier' }, '/client/professionnel'],
     [{ type: 'business_requested', url: '//[' }, '/admin/professionnels'],
@@ -83,13 +86,20 @@ describe('service worker SendProColis', () => {
     warn.mockRestore()
   })
 
-  it('attend le choix de mise à jour et supprime uniquement ses anciens caches', async () => {
+  it('conserve la version précédente si le nouveau précache échoue', async () => {
+    const { listeners, cache, self } = worker()
+    cache.addAll.mockRejectedValueOnce(new Error('installation interrompue'))
+    const event = { waitUntil: vi.fn() }
+    listeners.install(event)
+    await expect(event.waitUntil.mock.calls[0][0]).rejects.toThrow('interrompue')
+    expect(self.skipWaiting).not.toHaveBeenCalled()
+  })
+
+  it('active la mise à jour silencieusement après le précache et ne purge que ses caches', async () => {
     const { listeners, caches, self } = worker()
     const event = { waitUntil: vi.fn() }
     listeners.install(event)
     await event.waitUntil.mock.calls[0][0]
-    expect(self.skipWaiting).not.toHaveBeenCalled()
-    listeners.message({ data: { type: 'SKIP_WAITING' }, waitUntil: vi.fn() })
     expect(self.skipWaiting).toHaveBeenCalledOnce()
     event.waitUntil.mockClear()
     listeners.activate(event)

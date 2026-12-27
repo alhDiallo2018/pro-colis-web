@@ -1,3 +1,4 @@
+import { dispatchApi, quickVehicle } from "@/lib/api/dispatch";
 import {
   submissionStore,
   creationEvent,
@@ -7,6 +8,7 @@ import {
 import type { CreateParcelPayload } from "@/lib/api/parcels";
 import { getPrefill } from "@/features/experience/api";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PaymentChoice } from "./ParcelPayment";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -78,7 +80,7 @@ interface VideoItem {
   name: string;
 }
 
-type Mode = "free" | "driver";
+type Mode = "free" | "driver" | "tiak";
 
 const schema = z.object({
   receiverName: z.string().min(2, "Nom requis"),
@@ -96,6 +98,8 @@ const schema = z.object({
   type: z.string().optional(),
   weight: z.coerce.number().positive("Poids requis"),
   price: z.coerce.number().nonnegative("Prix invalide").optional(),
+  paymentChannel: z.enum(["cash", "platform"]).default("cash"),
+  cashCollectionPoint: z.enum(["receiver_delivery", "sender_pickup"]).default("receiver_delivery"),
   isUrgent: z.boolean().default(false),
   isInsured: z.boolean().default(false),
 });
@@ -169,7 +173,7 @@ export function NewParcelScreen() {
       active = false;
     };
   }, [sourceId, sourceDraft, recipientId]);
-  const [mode, setMode] = useState<Mode>("free");
+  const [mode, setMode] = useState<Mode>(searchParams.get("mode") === "tiak" ? "tiak" : "free");
   const [driverError, setDriverError] = useState<string | null>(null);
   const [contactPickerAvailable, setContactPickerAvailable] = useState(false);
   const [contactPickerProperties, setContactPickerProperties] = useState<
@@ -236,6 +240,7 @@ export function NewParcelScreen() {
 
   const {
     register,
+    setError: setFieldError,
     handleSubmit,
     trigger,
     setValue,
@@ -243,7 +248,7 @@ export function NewParcelScreen() {
     formState: { errors },
   } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
-    defaultValues: { isUrgent: false, isInsured: false },
+    defaultValues: { paymentChannel: "cash", cashCollectionPoint: "receiver_delivery", isUrgent: false, isInsured: false },
   });
 
   // Choix par localité : on charge les chauffeurs desservant la zone de départ
@@ -462,6 +467,16 @@ export function NewParcelScreen() {
     setMaxStep((m) => Math.max(m, s));
   };
 
+  function checkTiakPrice(price: number) {
+    if (mode === "tiak" && !quickVehicle(Number(watch("weight")))) {
+      setFieldError("weight", { message: "Pour la livraison rapide, indiquez un poids positif de 100 kg maximum." });
+      return false;
+    }
+    if (mode !== "tiak" || (Number.isInteger(price) && price > 0 && price <= 100000000)) return true;
+    setFieldError("price", { message: "Indiquez un prix de 1 à 100 000 000 FCFA." });
+    return false;
+  }
+
   const validateStep = async (s: number) => {
     if (s === 0)
       return trigger(["receiverName", "receiverPhone", "receiverEmail"]);
@@ -474,7 +489,10 @@ export function NewParcelScreen() {
       setDriverError(null);
       return ok;
     }
-    if (s === 2) return trigger(["description", "weight"]);
+    if (s === 2) {
+      const ok = await trigger(["description", "weight", "price"]);
+      return checkTiakPrice(Number(watch("price"))) && ok;
+    }
     return true;
   };
 
@@ -486,7 +504,7 @@ export function NewParcelScreen() {
   const chooseMode = (m: Mode) => {
     setMode(m);
     setDriverError(null);
-    if (m === "free") setValue("driverId", "");
+    if (m !== "driver") setValue("driverId", "");
   };
 
   // Snapshot du formulaire courant — utilisé pour « Enregistrer comme modèle »
@@ -503,6 +521,8 @@ export function NewParcelScreen() {
     weight: formValues.weight != null ? String(formValues.weight) : "",
     type: formValues.type ?? "",
     insurance: Boolean(formValues.isInsured),
+    paymentChannel: formValues.paymentChannel,
+    cashCollectionPoint: formValues.cashCollectionPoint,
     urgent: Boolean(formValues.isUrgent),
     price: formValues.price != null ? String(formValues.price) : "",
     priceEdited: formValues.price != null,
@@ -526,9 +546,11 @@ export function NewParcelScreen() {
     if (data.type) setValue("type", data.type);
     if (data.weight && Number.isFinite(Number(data.weight))) setValue("weight", data.weight as never);
     if (data.price && Number.isFinite(Number(data.price))) setValue("price", data.price as never);
+    setValue("paymentChannel", data.paymentChannel === "platform" ? "platform" : "cash");
+    setValue("cashCollectionPoint", data.cashCollectionPoint === "sender_pickup" ? "sender_pickup" : "receiver_delivery");
     setValue("isUrgent", Boolean(data.urgent) as never);
     setValue("isInsured", Boolean(data.insurance) as never);
-    if (data.mode === "free" || data.mode === "driver") {
+    if (data.mode === "free" || data.mode === "driver" || data.mode === "tiak") {
       setMode(data.mode);
       if (data.mode === "driver" && data.driverId) setValue("driverId", data.driverId);
       else setValue("driverId", "");
@@ -628,11 +650,24 @@ export function NewParcelScreen() {
         await submissionStore(key, "put", pending);
         setPendingSubmission({ ...pending, media: [...pending.media] });
       }
+      // Proposer la course uniquement après envoi des pièces. Une coupure
+      // doit laisser le client sur le colis existant, jamais le recréer.
+      checkAccount();
+      let retrySearch = false;
+      if (pending.tiak) {
+        try {
+          const existing = await dispatchApi.read(pending.parcelId);
+          if (!existing) await dispatchApi.start(pending.parcelId, Number(pending.payload.price), pending.payload.vehicleType);
+        } catch {
+          retrySearch = true;
+        }
+        checkAccount();
+      }
       await submissionStore(key, "delete");
       await submissionStore(`media:${user.id}`, "delete");
       draft.clear();
       setPendingSubmission(null);
-      navigate(`/client/colis/${pending.parcelId}`, { replace: true });
+      navigate(`/client/colis/${pending.parcelId}${retrySearch ? "?recherche=verifier" : ""}`, { replace: true });
     } catch (error) {
       creationEvent(pending.requestId, "creation_failed");
       // Un refus explicite de validation autorise la correction du formulaire.
@@ -666,6 +701,10 @@ export function NewParcelScreen() {
       await resumeSubmission(pendingSubmission);
       return;
     }
+    if (!checkTiakPrice(Number(values.price))) {
+      goTo(2);
+      return;
+    }
     const payload: CreateParcelPayload = {
       ...values,
       senderName: user?.fullName ?? "",
@@ -673,10 +712,12 @@ export function NewParcelScreen() {
       senderEmail: user?.email ?? null,
       receiverEmail: values.receiverEmail || null,
       driverId: mode === "driver" ? values.driverId || null : null,
-      vehicleType: vehicleType || undefined,
+      vehicleType: mode === "tiak" ? quickVehicle(values.weight)?.type : mode === "driver" ? vehicleType || undefined : undefined,
       isFreeForBidding: mode === "free",
       weight: values.weight ?? null,
+      cashCollectionPoint: values.paymentChannel === "cash" ? values.cashCollectionPoint : null,
       price: values.price ?? null,
+      proposedPrice: mode === "tiak" ? values.price : undefined,
       ...(sourceDraft && prefillApplied ? { sourceDraftId: sourceDraft } : {}),
     };
     const media: PendingMedia[] = [
@@ -705,6 +746,7 @@ export function NewParcelScreen() {
     ];
     await resumeSubmission({
       requestId: attemptId,
+      tiak: mode === "tiak",
       payload,
       media,
       savedAt: Date.now(),
@@ -1026,6 +1068,13 @@ export function NewParcelScreen() {
                   style={{ display: "flex", flexDirection: "column", gap: 10 }}
                 >
                   <ModeOption
+                    selected={mode === "tiak"}
+                    onClick={() => chooseMode("tiak")}
+                    icon="two_wheeler"
+                    title="Trouver un Tiak-Tiak"
+                    desc="Moto, tricycle ou camion selon le poids. Le premier chauffeur qui accepte prend la course."
+                  />
+                  <ModeOption
                     selected={mode === "free"}
                     onClick={() => chooseMode("free")}
                     icon="campaign"
@@ -1081,6 +1130,9 @@ export function NewParcelScreen() {
               title="Détails du colis"
               hint="Décrivez le contenu et ajoutez des pièces jointes."
             >
+              {mode === "tiak" && <p aria-live="polite">
+                {quickVehicle(Number(watch("weight")))?.label ?? "Moto jusqu’à 5 kg, tricycle jusqu’à 20 kg, camion jusqu’à 100 kg."}
+              </p>}
               <Select
                 label="Type de colis"
                 icon="category"
@@ -1104,6 +1156,7 @@ export function NewParcelScreen() {
                   inputMode="numeric"
                   mono
                   help={
+                    mode === "tiak" ? "Indiquez un prix pour solliciter les chauffeurs proches." :
                     mode === "driver"
                       ? "Le montant convenu avec le chauffeur."
                       : "Indicatif — les chauffeurs peuvent surenchérir."
@@ -1118,6 +1171,14 @@ export function NewParcelScreen() {
                 maxLength={limits.parcelDescriptionMaxChars}
                 error={errors.description?.message}
                 {...register("description")}
+              />
+              <PaymentChoice
+                channel={watch("paymentChannel") ?? "cash"}
+                point={watch("cashCollectionPoint") ?? "receiver_delivery"}
+                onChange={(channel, point) => {
+                  setValue("paymentChannel", channel);
+                  setValue("cashCollectionPoint", point);
+                }}
               />
               <Switch
                 label="Express / urgent"
@@ -1150,7 +1211,7 @@ export function NewParcelScreen() {
             <StepBody
               n={4}
               title="Vérifiez et publiez"
-              hint="Un dernier coup d'œil avant de publier l'annonce."
+              hint="Vérifiez les informations avant de confirmer."
             >
               <RecapSection
                 icon="person"
@@ -1182,7 +1243,7 @@ export function NewParcelScreen() {
                   value={
                     mode === "driver"
                       ? `Chauffeur · ${selectedDriver?.fullName ?? "—"}`
-                      : "Annonce (ouverte aux offres)"
+                      : mode === "tiak" ? "Tiak-Tiak · " + quickVehicle(Number(watch("weight")))?.label : "Annonce (ouverte aux offres)"
                   }
                 />
                 {mode === "driver" && (
@@ -1222,6 +1283,11 @@ export function NewParcelScreen() {
                       ? formatFcfa(Number(watch("price")))
                       : "À définir"
                   }
+                />
+                <RecapRow
+                  label="Paiement"
+                  value={watch("paymentChannel") === "platform" ? "PayDunya"
+                    : watch("cashCollectionPoint") === "sender_pickup" ? "Espèces au ramassage" : "Espèces à la livraison"}
                 />
                 <RecapRow label="Description" value={watch("description")} />
                 {(watch("isUrgent") ||
@@ -1340,8 +1406,11 @@ export function NewParcelScreen() {
               Retour
             </Button>
           )}
+          {/* Deux boutons distincts évitent que le navigateur transforme le
+              clic sur Continuer en soumission lors du passage au récapitulatif. */}
           {createdId ? (
             <Button
+              key="show-parcel"
               type="button"
               block
               size="lg"
@@ -1354,6 +1423,7 @@ export function NewParcelScreen() {
             </Button>
           ) : step < STEPS.length - 1 ? (
             <Button
+              key="next-step"
               type="button"
               block
               size="lg"
@@ -1365,6 +1435,7 @@ export function NewParcelScreen() {
             </Button>
           ) : (
             <Button
+              key="confirm-parcel"
               type="submit"
               block
               size="lg"
@@ -1373,7 +1444,7 @@ export function NewParcelScreen() {
               disabled={Boolean(debtBlock)}
               style={{ marginLeft: "auto" }}
             >
-              {uploading ? "Envoi des fichiers…" : "Publier l’annonce"}
+              {uploading ? "Envoi en cours…" : mode === "tiak" ? "Trouver un Tiak-Tiak" : "Publier l’annonce"}
             </Button>
           )}
         </div>

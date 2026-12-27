@@ -1,3 +1,6 @@
+import { LineImport } from './LineImport'
+import { GarageSearchSelect } from '@/components/GarageSearchSelect'
+import { useZones } from '@/features/client/hooks'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button, Dialog, Icon, Input, Select, Toast } from '@/ds'
@@ -49,14 +52,30 @@ function emptyForm(): FormState {
   }
 }
 
+// Le retour est un brouillon indépendant. Des rues à sens unique peuvent
+// imposer des arrêts différents, donc l'opérateur confirme toujours la liste.
+export function oppositeForm(line: ShuttleLine): FormState {
+  return {
+    operator: line.operator,
+    number: line.number,
+    direction: line.direction === 'aller' ? 'retour' : 'aller',
+    name: (line.destination + ' → ' + line.origin).slice(0, 120),
+    origin: line.destination,
+    destination: line.origin,
+    stops: [...line.stops].sort((a, b) => b.order - a.order)
+      .map(({ label, zoneId }, index) => ({ label, zoneId, order: index + 1 })),
+  }
+}
+
 export function ShuttleLinesPage() {
   const qc = useQueryClient()
   const query = useQuery({ queryKey: ['shuttle-operator', 'lines'], queryFn: listLines })
-  const [editing, setEditing] = useState<ShuttleLine | 'new' | null>(null)
+  const [editing, setEditing] = useState<{ initial: ShuttleLine | null; opposite?: ShuttleLine } | null>(null)
   const [error, setError] = useState('')
   const lines = query.data ?? []
 
   const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ['transit-lines'] })
     void qc.invalidateQueries({ queryKey: ['shuttle-operator', 'lines'] })
     void qc.invalidateQueries({ queryKey: ['shuttle-operator', 'overview'] })
     void qc.invalidateQueries({ queryKey: ['shuttle-operator', 'schedules'] })
@@ -84,10 +103,11 @@ export function ShuttleLinesPage() {
           <h1>Lignes de transit</h1>
           <p className="cm-page-head-sub">Lignes rattachées à votre espace opérateur.</p>
         </div>
-        <Button icon="add" onClick={() => { setEditing('new'); setError('') }}>Nouvelle ligne</Button>
+        <Button icon="add" onClick={() => { setEditing({ initial: null }); setError('') }}>Nouvelle ligne</Button>
       </div>
 
-      {error && <Toast tone="error" message={error} />}
+      <LineImport refresh={invalidate} />
+      {!editing && error && <Toast tone="error" message={error} />}
 
       <QueryState
         isLoading={query.isLoading}
@@ -110,11 +130,12 @@ export function ShuttleLinesPage() {
                 display: 'flex',
                 gap: 12,
                 alignItems: 'center',
+                flexWrap: 'wrap',
               }}
             >
               <Badge tone="neutral">{line.operator.toUpperCase()}</Badge>
               <code style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>#{line.number}</code>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ flex: '1 1 170px', minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{line.name}</div>
                 <div style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
                   <Icon name="place" size={13} /> {line.origin} → {line.destination} · {line.direction}
@@ -122,7 +143,14 @@ export function ShuttleLinesPage() {
                   {line.stops.length} arrêt{line.stops.length > 1 ? 's' : ''}
                 </div>
               </div>
-              <Button size="sm" variant="ghost" icon="edit" onClick={() => { setEditing(line); setError('') }}>Modifier</Button>
+              {line.stops.length >= 2 && !lines.some(other => other.operator === line.operator &&
+                other.number.toLowerCase() === line.number.toLowerCase() && other.direction !== line.direction) && (
+                <Button size="sm" variant="secondary" icon="swap_horiz" onClick={() => {
+                  setEditing({ initial: null, opposite: line })
+                  setError('')
+                }}>{line.direction === 'aller' ? 'Préparer le retour' : 'Préparer l’aller'}</Button>
+              )}
+              <Button size="sm" variant="ghost" icon="edit" onClick={() => { setEditing({ initial: line }); setError('') }}>Modifier</Button>
               <Button size="sm" variant="ghost" icon="delete" onClick={() => {
                 if (window.confirm(`Supprimer la ligne « ${line.name} » ? Les horaires associés seront également supprimés.`)) {
                   deleteMutation.mutate(line.id)
@@ -135,10 +163,12 @@ export function ShuttleLinesPage() {
 
       {editing && (
         <LineDialog
-          initial={editing === 'new' ? null : editing}
+          initial={editing.initial}
+          opposite={editing.opposite}
+          error={error}
           saving={saveMutation.isPending}
           onClose={() => setEditing(null)}
-          onSave={(data) => saveMutation.mutate({ id: editing === 'new' ? null : editing.id, data })}
+          onSave={(data) => saveMutation.mutate({ id: editing.initial?.id ?? null, data })}
         />
       )}
     </div>
@@ -147,16 +177,21 @@ export function ShuttleLinesPage() {
 
 function LineDialog({
   initial,
+  opposite,
+  error,
   onClose,
   onSave,
   saving,
 }: {
   initial: ShuttleLine | null
+  opposite?: ShuttleLine
+  error: string
   onClose: () => void
   onSave: (payload: CreateLinePayload) => void
   saving: boolean
 }) {
   const [form, setForm] = useState<FormState>(() => {
+    if (opposite) return oppositeForm(opposite)
     if (!initial) return emptyForm()
     return {
       operator: initial.operator,
@@ -177,6 +212,7 @@ function LineDialog({
     return form.stops.some((s) => !s.label.trim() || !s.zoneId.trim())
   }, [form])
 
+  const zones = useZones()
   const setStop = (i: number, patch: Partial<ShuttleLineStop>) => {
     setForm((f) => ({ ...f, stops: f.stops.map((s, idx) => (idx === i ? { ...s, ...patch } : s)) }))
   }
@@ -219,7 +255,9 @@ function LineDialog({
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+        {opposite && <p>Les arrêts ont été inversés. Vérifiez les arrêts et les terminus dans ce sens avant d’enregistrer.</p>}
+        {error && <Toast tone="error" message={error} />}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
           <Select label="Opérateur" value={form.operator} onChange={(e) => setForm((f) => ({ ...f, operator: e.target.value as TransitOperatorKind }))} options={OPERATOR_OPTIONS} disabled={!!initial} />
           <Input label="Numéro" value={form.number} mono onChange={(e) => setForm((f) => ({ ...f, number: e.target.value }))} />
           <Select label="Sens" value={form.direction} onChange={(e) => setForm((f) => ({ ...f, direction: e.target.value as TransitDirection }))} options={DIRECTION_OPTIONS} />
@@ -240,7 +278,8 @@ function LineDialog({
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '32px 1fr 1fr 32px', gap: 8, alignItems: 'center' }}>
                 <span style={{ color: 'var(--text-muted)', textAlign: 'center' }}>{i + 1}</span>
                 <Input placeholder="Libellé arrêt" value={s.label} onChange={(e) => setStop(i, { label: e.target.value })} />
-                <Input placeholder="Zone ID (UUID)" value={s.zoneId} mono onChange={(e) => setStop(i, { zoneId: e.target.value.trim() })} />
+                <GarageSearchSelect label="Zone de l’arrêt" value={s.zoneId} zones={zones.data ?? []}
+                  onChange={id => setStop(i, {zoneId:id, label: zones.data?.find(z => z.id === id)?.name || s.label})} />
                 <Button
                   variant="ghost"
                   size="sm"
@@ -252,7 +291,7 @@ function LineDialog({
             ))}
           </div>
           <div style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-xs)', marginTop: 4 }}>
-            Deux arrêts minimum. Les zones doivent exister (table `zones`).
+            Choisissez au moins deux arrêts parmi les zones disponibles.
           </div>
         </div>
       </div>

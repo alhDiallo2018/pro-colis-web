@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { notificationAction, notificationsPathForRole } from './notification-links'
+import { driverAssignedSms, parcelCreatedSms, parcelStatusSms, passwordResetEmail } from './notifications/templates'
 import type { AppNotification } from './api/notifications'
 
 const notification: AppNotification = {
@@ -50,6 +51,15 @@ it('ouvre la boîte support selon le rôle pour une notification de conversation
   expect(notificationAction(support, 'client')?.to).toBe('/support')
   expect(notificationAction(support, 'support_technique')?.to).toBe('/support-admin/conversations')
   expect(notificationAction(support, 'super_admin')?.to).toBe('/admin/support')
+})
+
+it('ouvre le suivi public depuis les SMS et la récupération du PIN depuis le mail', () => {
+  for (const sms of [parcelCreatedSms, parcelStatusSms, driverAssignedSms]) {
+    expect(sms({ trackingNumber: 'PC/42' })).toContain('/track/PC%2F42')
+    expect(sms({})).toMatch(/\/track$/)
+  }
+  expect(passwordResetEmail({})).toContain('/pin-oublie"')
+  expect(passwordResetEmail({ resetLink: '/custom' })).toContain('href="/custom"')
 })
 
 it('ouvre la remise pour le chauffeur et le suivi pour le client', () => {

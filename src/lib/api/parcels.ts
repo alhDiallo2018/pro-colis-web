@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { ListParams, Pagination, Parcel, ParcelEvent } from "./types";
+import type { CashCollectionPoint, PaymentChannel, ListParams, Pagination, Parcel, ParcelEvent } from "./types";
 
 export interface ParcelList {
   parcels: Parcel[];
@@ -11,6 +11,8 @@ export interface ParcelList {
 }
 
 export interface CreateParcelPayload {
+  paymentChannel?: PaymentChannel;
+  cashCollectionPoint?: CashCollectionPoint | null;
   requestId?: string;
   sourceDraftId?: string;
   vehicleType?: string;
@@ -106,6 +108,7 @@ export interface BulkCreateResponse {
 }
 
 export interface BulkParcelPayload {
+  receiverEmail?: string;
   requestId: string;
   departureZoneId: string;
   arrivalZoneId: string;
@@ -173,6 +176,19 @@ export async function update(
   return data.parcel ?? data.data;
 }
 
+// Ce point d’entrée reste disponible quand la course est déjà affectée.
+export async function setPaymentChannel(
+  parcelId: string,
+  paymentChannel: PaymentChannel,
+  cashCollectionPoint: CashCollectionPoint,
+): Promise<Parcel> {
+  const { data } = await api.patch(`/parcels/${parcelId}/payment-channel`, {
+    paymentChannel,
+    ...(paymentChannel === "cash" ? { cashCollectionPoint } : {}),
+  });
+  return data.parcel;
+}
+
 export async function cancel(
   parcelId: string,
   reason?: string,
@@ -181,13 +197,6 @@ export async function cancel(
     reason,
   });
   return data.parcel;
-}
-
-export async function confirmCash(parcelId: string): Promise<Parcel> {
-  const { data } = await api.post(
-    `/super-admin/parcels/${parcelId}/confirm-cash`,
-  );
-  return data.parcel ?? data.data;
 }
 
 export async function listFree(params: ListParams = {}): Promise<ParcelList> {

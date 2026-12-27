@@ -36,9 +36,9 @@ export interface NotificationContext {
 const APP_NAME = 'SENDPROCOLIS'
 const PLATFORM_URL = import.meta.env.VITE_APP_URL || 'https://sendprocolis.com'
 
-/** Produit un lien de suivi public et encode le numéro avant son insertion dans l'email. */
+/** Produit un lien de suivi public et encode le numéro pour les emails et SMS. */
 function trackingUrl(trackingNumber: string): string {
-  return `${PLATFORM_URL}/track/${encodeURIComponent(trackingNumber)}`
+  return trackingNumber ? `${PLATFORM_URL}/track/${encodeURIComponent(trackingNumber)}` : `${PLATFORM_URL}/track`
 }
 
 function emailShell(title: string, bodyContent: string): string {
@@ -208,7 +208,7 @@ export function welcomeEmail(ctx: NotificationContext): string {
 }
 
 export function passwordResetEmail(ctx: NotificationContext): string {
-  const link = ctx.resetLink ?? `${PLATFORM_URL}/reset-password`
+  const link = ctx.resetLink ?? `${PLATFORM_URL}/pin-oublie`
   const body = `
     <p style="margin:0 0 16px;font-size:15px;color:#475569;line-height:1.6;">
       Vous avez demandé la réinitialisation de votre mot de passe.
@@ -238,13 +238,13 @@ export function verificationEmail(ctx: NotificationContext): string {
 
 export function parcelCreatedSms(ctx: NotificationContext): string {
   const t = ctx.parcel?.trackingNumber ?? ctx.trackingNumber ?? ''
-  return `${APP_NAME} : Colis ${t} enregistré. Suivez-le sur ${PLATFORM_URL}/suivi`
+  return `${APP_NAME} : Colis ${t} enregistré. Suivez-le sur ${trackingUrl(t)}`
 }
 
 export function parcelStatusSms(ctx: NotificationContext): string {
   const t = ctx.parcel?.trackingNumber ?? ctx.trackingNumber ?? ''
   const status = STATUS_LABEL[ctx.parcel?.status ?? ''] ?? ctx.parcel?.status ?? ''
-  return `${APP_NAME} : Colis ${t} — ${status}. ${ctx.driverName ? `Chauffeur : ${ctx.driverName}. ` : ''}Suivi : ${PLATFORM_URL}/suivi`
+  return `${APP_NAME} : Colis ${t} — ${status}. ${ctx.driverName ? `Chauffeur : ${ctx.driverName}. ` : ''}Suivi : ${trackingUrl(t)}`
 }
 
 export function parcelDeliveredSms(ctx: NotificationContext): string {
@@ -264,7 +264,7 @@ export function bidAcceptedSms(ctx: NotificationContext): string {
 
 export function driverAssignedSms(ctx: NotificationContext): string {
   const t = ctx.parcel?.trackingNumber ?? ctx.trackingNumber ?? ''
-  return `${APP_NAME} : Chauffeur ${ctx.driverName ?? ''} assigné au colis ${t}. Suivi : ${PLATFORM_URL}/suivi`
+  return `${APP_NAME} : Chauffeur ${ctx.driverName ?? ''} assigné au colis ${t}. Suivi : ${trackingUrl(t)}`
 }
 
 export function welcomeSms(_ctx: NotificationContext): string {

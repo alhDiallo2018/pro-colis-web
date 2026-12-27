@@ -1,9 +1,14 @@
+import type { Platform } from '@/features/marketing/siteLinks'
+import type { SiteContent } from '@/features/marketing/siteContent'
 import { api } from './client'
 
 /** Configuration publique exposée par `/public/config` (commission, points,
  *  packs, retraits, politique d'insuffisance, contacts support). Aucune valeur
  *  métier n'est codée en dur côté web : tout provient de la configuration API. */
 export interface PublicConfig {
+  social?: Partial<Record<Platform, string>>
+  customSocialLinks?: { name: string; url: string }[]
+  site?: Partial<Omit<SiteContent, 'brandName'>>
   commission: {
     percentage: number
     minAmount: number
@@ -250,7 +255,7 @@ export const DEFAULT_BRANDING: BrandingConfig = {
   shortName: 'SendProColis',
   themeColor: '#018982',
   backgroundColor: '#FFFFFF',
-  logoUrl: '/icons/icon-192.png',
+  logoUrl: '/logo-procolis.png',
   logoDarkUrl: null,
   faviconUrl: '/favicon.ico',
   iconUrl: '/icons/icon-192.png',

@@ -1,5 +1,6 @@
 export const vehicleTypes = [
   { value: 'motorcycle', label: 'Moto (2 roues)' },
+  { value: 'taxi_brousse', label: 'Taxi-brousse' },
   { value: 'truck', label: 'Camion' },
   { value: 'van', label: 'Fourgonnette' },
   { value: 'tricycle', label: 'Tricycle' },

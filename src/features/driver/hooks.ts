@@ -16,7 +16,6 @@ import * as usersApi from '@/lib/api/users'
 import * as vehiclesApi from '@/lib/api/vehicles'
 import * as withdrawalsApi from '@/lib/api/withdrawals'
 import { isCommissionDebtError } from '@/lib/commissionDebt'
-import * as commissionApi from '@/lib/api/commission'
 import * as cancellationApi from '@/lib/api/cancellation'
 import { queryClient } from '@/lib/queryClient'
 import { usePublicConfig, usePollingConfig } from '@/lib/usePublicConfig'
@@ -34,19 +33,6 @@ export function useScoreHistory() {
   return useQuery({ 
     queryKey: ['score', 'history'], 
     queryFn: () => scoreApi.history() 
-  })
-}
-
-export function usePurchaseScore() {
-  return useMutation({
-    mutationFn: (payload: scoreApi.PurchasePayload) => scoreApi.purchase(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['score', 'balance'] })
-      queryClient.invalidateQueries({ queryKey: ['score', 'history'] })
-      // Un achat de points règle prioritairement la dette de commission : le
-      // portefeuille (commissionDebt / canAcceptNewDeliveries) doit suivre.
-      queryClient.invalidateQueries({ queryKey: ['driver', 'wallet'] })
-    },
   })
 }
 
@@ -82,23 +68,6 @@ export function useDriverFinancialState() {
     isBlocked: !canAcceptNewDeliveries,
     debtLimit,
   }
-}
-
-/**
- * Règle la dette de commission avec le solde wallet. Après un règlement (total
- * ou partiel), l'état financier (commissionDebt / canAcceptNewDeliveries) doit
- * être resynchronisé immédiatement pour réactiver les acceptations si la dette
- * retombe à 0, sans fermer puis rouvrir la page.
- */
-export function usePayWalletDebt() {
-  return useMutation({
-    mutationFn: (amount: number) => commissionApi.payWalletDebt(amount),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['driver', 'wallet'] })
-      queryClient.invalidateQueries({ queryKey: ['score', 'balance'] })
-      queryClient.invalidateQueries({ queryKey: ['score', 'history'] })
-    },
-  })
 }
 
 export function useWithdrawWallet() {
@@ -160,7 +129,8 @@ export function useDriverCashDeclarations() {
 export function useMyAdvertisements() {
   return useQuery({ 
     queryKey: ['driver', 'advertisements'], 
-    queryFn: () => adsApi.listMine() 
+    queryFn: () => adsApi.listMine(),
+    refetchInterval: (q) => q.state.data?.some(ad => ad.status === 'open' && ad.pickupPlan) ? 15_000 : false,
   })
 }
 

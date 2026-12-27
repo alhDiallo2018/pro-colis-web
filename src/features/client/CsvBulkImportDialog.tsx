@@ -1,3 +1,5 @@
+import { ImportExamples } from '@/components/Examples'
+import { api } from '@/lib/api/client'
 import { useRef, useState } from 'react'
 import { Button, Dialog, Icon, Toast, Select } from '@/ds'
 import { useZones } from './hooks'
@@ -10,6 +12,7 @@ interface ParsedRow {
   receiverPhone: string
   description: string
   weightKg: number
+  receiverEmail?: string
   receiverAddress?: string
   parseError?: string
 }
@@ -20,49 +23,30 @@ interface Outcome {
   message?: string
 }
 
-const EXAMPLE_CSV = 'Awa Diop;770000000;Boîte de livres;2.5;Mermoz\nMoussa Sy;770000001;Pièces auto;5;Guédiawaye'
+const EXAMPLE_CSV = 'Nom;Téléphone;Description;Poids;Adresse;Email\nAwa Exemple;+221770000001;Boîte de livres;2.5;Mermoz, Dakar;awa@example.com\nMoussa Exemple;+221770000002;Deux chemises;0.75;Ouakam, Dakar;'
 
-function parseCsv(contents: string): ParsedRow[] {
-  const rows: ParsedRow[] = []
-  const lines = contents.split(/\r?\n/)
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i]?.trim() ?? ''
-    if (!raw) continue
-    const lower = raw.toLowerCase()
-    if (i === 0 && (lower.includes('receiver') || lower.includes('destinataire') || (lower.includes('name') && lower.includes('phone')))) {
-      continue
-    }
-    const parts = raw.split(';').map((v) => v.trim())
-    if (parts.length < 4) {
-      rows.push({ lineNumber: i + 1, receiverName: '', receiverPhone: '', description: '', weightKg: 0, parseError: 'Au moins 4 colonnes attendues (nom; téléphone; description; poids).' })
-      continue
-    }
-    const [name, phone, desc, weightRaw, addr] = parts
-    const weight = Number(String(weightRaw).replace(',', '.'))
-    if (!name || !phone || !desc) {
-      rows.push({ lineNumber: i + 1, receiverName: name, receiverPhone: phone, description: desc, weightKg: 0, parseError: 'Un des champs obligatoires est vide.' })
-      continue
-    }
-    if (!Number.isFinite(weight) || weight <= 0) {
-      rows.push({ lineNumber: i + 1, receiverName: name, receiverPhone: phone, description: desc, weightKg: 0, parseError: 'Poids invalide (nombre > 0 attendu).' })
-      continue
-    }
-    rows.push({
-      lineNumber: i + 1,
-      receiverName: name,
-      receiverPhone: phone,
-      description: desc,
-      weightKg: weight,
-      receiverAddress: addr && addr.length > 0 ? addr : undefined,
-    })
-  }
-  return rows
+// Les mêmes contrôles s'appliquent à Excel et au CSV, y compris les
+// guillemets, les accents et les téléphones qui commencent par +221.
+export async function previewBulkFile(file: File): Promise<ParsedRow[]> {
+  const form = new FormData()
+  form.append('file', file, file.name.replace(/\.txt$/i, '.csv'))
+  const { data } = await api.post<{
+    errors: { line: number; message: string }[]
+    drafts: { line: number; data: Pick<BulkParcelPayload, 'receiverName' | 'receiverPhone' | 'description' | 'weight' | 'receiverAddress' | 'receiverEmail'> }[]
+  }>('/experience/imports/preview?mode=bulk', form)
+  if (data.errors.length) throw new Error(data.errors.map(e => 'Ligne ' + e.line + ' — ' + e.message).join(' • '))
+  return data.drafts.map(({ line, data: row }) => ({
+    lineNumber: line, receiverName: row.receiverName, receiverPhone: row.receiverPhone,
+    description: row.description, weightKg: row.weight,
+    receiverAddress: row.receiverAddress || undefined, receiverEmail: row.receiverEmail || undefined,
+  }))
 }
 
 export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [fileName, setFileName] = useState<string | null>(null)
   const [preview, setPreview] = useState<ParsedRow[]>([])
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
+  const [reading, setReading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -75,6 +59,9 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
   // Une même ligne garde sa clé en cas de réponse perdue, jusqu'au changement de fichier.
   const requestIds = useRef(new Map<number, string>())
   const validRows = preview.filter((r) => !r.parseError)
+  // Le modèle peut être prévisualisé librement. Une ligne de démonstration
+  // restée dans le lot ne doit pas déclencher une livraison réelle.
+  const exampleLeft = validRows.some(row => ['Awa Exemple', 'Moussa Exemple'].includes(row.receiverName))
   const invalidCount = preview.length - validRows.length
   const successes = outcomes.filter((o) => o.success).length
   const failures = outcomes.filter((o) => !o.success).length
@@ -88,10 +75,11 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
   }
 
   const handleFile = async (file: File) => {
+    reset()
+    setReading(true)
     try {
       if (file.size > 2 * 1024 * 1024) throw new Error('Fichier limité à 2 Mo.')
-      const text = await file.text()
-      const rows = parseCsv(text)
+      const rows = await previewBulkFile(file)
       if (rows.length > 200) throw new Error('Maximum 200 lignes par import.')
       requestIds.current = new Map(rows.map(row => [row.lineNumber, crypto.randomUUID()]))
       setFileName(file.name)
@@ -101,11 +89,13 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
       setNotice('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lecture impossible')
+    } finally {
+      setReading(false)
     }
   }
 
   const upload = async () => {
-    if (!departure || !arrival || arrival === departure || !validRows.length || uploading) return
+    if (exampleLeft || !departure || !arrival || arrival === departure || !validRows.length || uploading) return
     setUploading(true)
     setError('')
     const payloads: BulkParcelPayload[] = validRows.map((r) => ({
@@ -115,6 +105,7 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
       receiverPhone: r.receiverPhone,
       description: r.description,
       weight: r.weightKg,
+      ...(r.receiverEmail ? { receiverEmail: r.receiverEmail } : {}),
       ...(r.receiverAddress ? { receiverAddress: r.receiverAddress } : {}),
     }))
 
@@ -157,14 +148,14 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
       onClose={() => { if (!uploading) onClose() }}
       icon="upload_file"
       iconTone="primary"
-      title="Import groupé CSV"
+      title="Import groupé"
       style={{ maxWidth: 680 }}
       actions={
         <>
           <Button variant="secondary" onClick={onClose} disabled={uploading}>
             Fermer
           </Button>
-          <Button icon="cloud_upload" disabled={!departure || !arrival || departure === arrival || !validRows.length || uploading || !!outcomes.length} loading={uploading} onClick={upload}>
+          <Button icon="cloud_upload" disabled={exampleLeft || !departure || !arrival || departure === arrival || !validRows.length || uploading || !!outcomes.length} loading={uploading} onClick={upload}>
             {uploading ? `Import en cours… ${outcomes.length}/${validRows.length}` : `Importer ${validRows.length} colis`}
           </Button>
         </>
@@ -175,15 +166,12 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
         <Select label="Zone d’arrivée" value={arrival} options={options.filter(o => o.value !== departure)} disabled={uploading} placeholder="Choisir une zone" onChange={e => setArrival(e.target.value)} />
         {zones.isError && <Button variant="ghost" onClick={() => zones.refetch()}>Recharger les zones</Button>}
         <p>Les lignes valides seront publiées sur ce trajet et ouvertes aux offres des chauffeurs.</p>
-        <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', margin: 0 }}>
-          Chaque ligne : <code>destinataire;téléphone;description;poids(kg);adresse(optionnelle)</code>
-        </p>
-
+        <ImportExamples kind="colis" limit={200} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,.txt,text/csv,text/plain"
+            accept=".csv,.txt,.xlsx,text/csv,text/plain"
             style={{ display: 'none' }}
             onChange={(e) => {
               const file = e.target.files?.[0]
@@ -191,7 +179,7 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
               e.target.value = ''
             }}
           />
-          <Button variant="secondary" icon="upload_file" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+          <Button variant="secondary" icon="upload_file" onClick={() => fileInputRef.current?.click()} disabled={uploading || reading} loading={reading}>
             {fileName ? 'Changer de fichier' : 'Choisir un fichier'}
           </Button>
           <Button variant="ghost" size="sm" icon="content_copy" onClick={copyExample}>
@@ -210,6 +198,7 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
           </div>
         )}
 
+        {exampleLeft && <Toast tone="warning" message="Remplacez les destinataires d’exemple avant l’envoi, puis chargez à nouveau le fichier." />}
         {error && <Toast tone="error" message={error} />}
         {notice && !error && <Toast tone="info" message={notice} />}
 
@@ -218,7 +207,7 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 28, color: 'var(--text-muted)', gap: 6 }}>
               <Icon name="description" size={32} />
               <span style={{ fontSize: 'var(--fs-sm)', textAlign: 'center' }}>
-                Choisissez un fichier CSV pour prévisualiser les colis.
+                Choisissez un fichier Excel ou CSV pour prévisualiser les colis.
               </span>
             </div>
           ) : (
@@ -230,7 +219,7 @@ export function CsvBulkImportDialog({ open, onClose }: { open: boolean; onClose:
               const icon = state === 'ok' ? 'check_circle' : state === 'err' || state === 'invalid' ? 'error' : 'pending'
               const label = outcome
                 ? (outcome.success ? 'Importé' : outcome.message ?? 'Échec')
-                : row.parseError ?? `${row.weightKg.toFixed(1)} kg`
+                : row.parseError ?? `${row.weightKg.toLocaleString("fr-FR", { maximumFractionDigits: 6 })} kg`
               return (
                 <div
                   key={`${row.lineNumber}-${i}`}

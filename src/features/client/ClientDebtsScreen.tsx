@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button, Card, Dialog, EmptyState, Input, Toast } from '@/ds'
@@ -11,7 +12,7 @@ import { useAuthStore } from '@/store/auth'
 
 export function ClientDebtsScreen() {
   const userId = useAuthStore((s) => s.user?.id)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = usePageState('page', 1)
   const [selected, setSelected] = useState<debtsApi.ClientDebt | null>(null)
   const query = useQuery({
     queryKey: ['client', 'debts', userId, page],

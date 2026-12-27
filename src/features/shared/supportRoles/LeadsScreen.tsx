@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Badge, Button, Dialog, Icon, Input, SegmentedControl, Select, StatBox, Textarea } from '@/ds'
@@ -290,7 +291,7 @@ function LeadRow({ lead }: { lead: CommercialLead }) {
  * voit tout), aucun filtrage supplémentaire n'est nécessaire ici.
  */
 export function LeadsScreen() {
-  const [stage, setStage] = useState('all')
+  const [stage, setStage] = usePageState('stage', 'all')
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const stats = useSupportCommercialStats()

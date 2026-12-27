@@ -6,11 +6,16 @@ const CACHE = 'procolis-__BUILD_VERSION__'
 const OFFLINE = '/offline.html'
 const SHELL = '/index.html'
 const APP_ASSETS = /*__APP_ASSETS__*/ []
-const PUBLIC_FILES = [OFFLINE, '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png']
+const PUBLIC_FILES = [OFFLINE, '/favicon.ico', '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([...PUBLIC_FILES, SHELL, ...APP_ASSETS])))
-  // Pas de skipWaiting automatique : une saisie en cours doit être préservée.
+  // Activer seulement après une installation complète. Le navigateur charge
+  // le nouveau document à la prochaine navigation, sans recharger les saisies.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE)
+    await cache.addAll([...PUBLIC_FILES, SHELL, ...APP_ASSETS])
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('message', (event) => {
@@ -147,6 +152,10 @@ self.addEventListener('notificationclose', (event) => {
 
 function resolveNotificationTarget(data) {
   if (!data || typeof data !== 'object') return '/app'
+  // Le chemin /dashboard est celui de Flutter. Ouvrir le bon espace
+  // dans le navigateur, y compris lorsque la PWA était fermée.
+  if (data.type === 'dispatch_offer') return '/driver'
+  if (data.type === 'dispatch_countered' && data.parcelId) return '/client/colis/' + encodeURIComponent(data.parcelId)
   // Les transferts sont aussi signalés à l’expéditeur. Le serveur fournit une URL propre à son rôle.
   if (typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')) {
     try {
@@ -156,6 +165,7 @@ function resolveNotificationTarget(data) {
       }
     } catch { /* Une URL invalide ne doit pas bloquer les destinations par type. */ }
   }
+  if (data.type === 'membership_paid') return data.plan === 'driver' ? '/driver/parametres' : '/client/professionnel'
   if (data.type === 'business_requested') return '/admin/professionnels'
   if (data.type === 'business_approved' || data.type === 'business_rejected') return '/client/professionnel'
   if (data.parcelId) return `/app/parcels/${data.parcelId}`
@@ -370,7 +380,7 @@ self.addEventListener('fetch', (event) => {
       try {
         // Le HTML reste toujours frais : ne jamais mélanger un ancien index
         // avec les bundles hashés du nouveau déploiement.
-        const response = await fetch(request)
+        const response = await fetch(request, { cache: 'no-cache' })
         if (response.status < 500) return response
       } catch {
         // Safari peut suspendre l'application et la rouvrir hors connexion.

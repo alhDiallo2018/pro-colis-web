@@ -1,7 +1,8 @@
+import { Link } from 'react-router-dom'
+import { useSiteContent } from './useSiteContent'
 import { usePwa } from '@/features/pwa/context'
 
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.sendprocolis.app'
-/** iOS version isn't on the App Store yet — we route users to the PWA installer. */
+/** Le lien iOS ouvre le guide d’installation depuis Safari. */
 const IOS_INSTALL_URL = '/installer'
 
 /** Multi-color official Google Play logomark. */
@@ -99,13 +100,14 @@ export interface StoreBadgesProps {
 /** Pair of download badges. Falls back to PWA installer on iOS. */
 export function StoreBadges({ size = 'md', only = 'auto', className }: StoreBadgesProps) {
   const { appleMobile } = usePwa()
+  const { playStoreUrl, appStoreUrl } = useSiteContent()
   const showIOS = only === 'ios' || only === 'both' || (only === 'auto' && appleMobile)
   const showAndroid = only === 'android' || only === 'both' || (only === 'auto' && !appleMobile)
 
   return (
     <div className={`mkt-store-badges mkt-store-badges--${size}${className ? ` ${className}` : ''}`}>
       {showAndroid && (
-        <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" className="mkt-store-badge mkt-store-badge--play" aria-label="Télécharger sur Google Play">
+        <a href={playStoreUrl} target="_blank" rel="noopener noreferrer" className="mkt-store-badge mkt-store-badge--play" aria-label="Télécharger sur Google Play">
           <GooglePlayIcon size={size === 'sm' ? 20 : size === 'lg' ? 32 : 26} />
           <div className="mkt-store-badge-text">
             <span className="mkt-store-badge-caption">Disponible sur</span>
@@ -114,28 +116,30 @@ export function StoreBadges({ size = 'md', only = 'auto', className }: StoreBadg
         </a>
       )}
       {showIOS && (
-        <a
-          href={IOS_INSTALL_URL}
+        <Link
+          to={appStoreUrl || IOS_INSTALL_URL}
+          target={appStoreUrl ? '_blank' : undefined}
+          rel={appStoreUrl ? 'noopener noreferrer' : undefined}
           className="mkt-store-badge mkt-store-badge--apple"
-          aria-label={appleMobile ? "Installer la PWA sur iPhone / iPad" : "Installer la version iPhone — bientôt sur l'App Store"}
+          aria-label="Installer sur iPhone ou iPad"
         >
-          <span className="mkt-store-badge-flag">Bientôt</span>
           <AppleIcon size={size === 'sm' ? 20 : size === 'lg' ? 30 : 24} />
           <div className="mkt-store-badge-text">
-            <span className="mkt-store-badge-caption">{appleMobile ? 'Installer via' : 'Bientôt sur'}</span>
-            <span className="mkt-store-badge-name">App Store</span>
+            <span className="mkt-store-badge-caption">Installer sur</span>
+            <span className="mkt-store-badge-name">iPhone / iPad</span>
           </div>
-        </a>
+        </Link>
       )}
     </div>
   )
 }
 
-/** Compact topbar chip. On iOS → PWA installer (iOS App Store coming soon). */
+/** Accès compact au guide iOS ou à Google Play dans la barre de navigation. */
 export function StoreChip() {
   const { appleMobile } = usePwa()
-  const href = appleMobile ? IOS_INSTALL_URL : PLAY_STORE_URL
-  const target = appleMobile ? undefined : '_blank'
+  const { playStoreUrl, appStoreUrl } = useSiteContent()
+  const href = appleMobile ? appStoreUrl || IOS_INSTALL_URL : playStoreUrl
+  const target = appleMobile && !appStoreUrl ? undefined : '_blank'
   return (
     <a href={href} target={target} rel={target ? 'noopener noreferrer' : undefined} aria-label="Télécharger l'application" className="mkt-app-chip">
       {appleMobile ? <AppleIcon size={16} /> : <GooglePlayIcon size={16} />}

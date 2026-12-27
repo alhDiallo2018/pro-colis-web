@@ -1,5 +1,8 @@
+import { garageName, managesAccounts } from '../staff/access'
+import { useAuthStore } from '@/store/auth'
+import { usePagedSearch } from '@/lib/pageState'
 import { RecipientSelectionActions, useRecipientSelection } from '@/components/RecipientSelection'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Avatar, Badge, Button, Dialog, IconButton, Input, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
@@ -27,27 +30,16 @@ const STATUS_TONE: Record<UserStatus, 'green' | 'red' | 'neutral'> = {
   deleted: 'neutral',
 }
 
-const GRID = '1fr 110px 100px 210px'
+const GRID = 'minmax(180px,1fr) 144px 100px 244px'
 const cell: React.CSSProperties = { display: 'flex', alignItems: 'center', minWidth: 0 }
 
 const statusLabel = (u: User) => (u.status === 'active' ? 'Actif' : u.status === 'suspended' ? 'Suspendu' : 'Supprimé')
 
 export function UtilisateursPage() {
+  const actor = useAuthStore(s => s.user)
   const isMobile = useIsMobile()
   const selection = useRecipientSelection()
-  const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [page, setPage] = useState(1)
-  useEffect(() => {
-    // Ne pas programmer de remise à zéro au montage : elle pourrait annuler
-    // un clic rapide sur « Suivant » pendant les 250 premières millisecondes.
-    if (search.trim() === debouncedSearch) return
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim())
-      setPage(1)
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [search, debouncedSearch])
+  const { search, setSearch, term: debouncedSearch, page, setPage } = usePagedSearch()
   // Recherche sur toute la base, avant pagination : un filtre local ne verrait
   // que les vingt premiers comptes et masquerait les utilisateurs plus anciens.
   const query = useAdminUsers({ search: debouncedSearch, page, limit: 20 })
@@ -102,7 +94,10 @@ export function UtilisateursPage() {
 
   const renderActions = (u: User) => {
     const suspended = u.status === 'suspended'
-    const protectedUser = u.role === 'super_admin'
+    if (!managesAccounts(actor?.role, u.role) || u.status === 'deleted') {
+      return <IconButton icon="visibility" size="sm" title="Voir le détail" onClick={() => setViewing(u)} />
+    }
+    const protectedUser = u.role === 'super_admin' || actor?.id === u.id
     return (
       <>
         <IconButton icon="visibility" size="sm" title="Voir le détail" onClick={() => setViewing(u)} />
@@ -114,6 +109,7 @@ export function UtilisateursPage() {
               icon={suspended ? 'check' : 'block'}
               size="sm"
               title={suspended ? 'Réactiver' : 'Suspendre'}
+              disabled={updateStatus.isPending}
               onClick={() => updateStatus.mutate({ userId: u.id, status: suspended ? 'active' : 'suspended' })}
             />
             <IconButton icon="delete" size="sm" variant="danger" title="Supprimer" onClick={() => setDeleting(u)} />
@@ -124,7 +120,7 @@ export function UtilisateursPage() {
   }
 
   return (
-    <div className="cm-detail-page">
+    <div className="cm-detail-page" style={{ maxWidth: 1200 }}>
       <div className="cm-page-head">
         <div className="cm-page-head-body">
           <h1>Utilisateurs</h1>
@@ -136,9 +132,10 @@ export function UtilisateursPage() {
       </div>
       {notice && <Toast tone="info" message={notice} onClose={() => setNotice(null)} />}
 
+      {updateStatus.isError && <Toast tone="error" message={updateStatus.error.message} onClose={() => updateStatus.reset()} />}
       <Panel
         title="Annuaire"
-        action={
+        action={managesAccounts(actor?.role) &&
           <Button size="sm" variant="primary" icon="person_add" onClick={() => setCreateOpen(true)}>
             Nouvel utilisateur
           </Button>
@@ -169,8 +166,11 @@ export function UtilisateursPage() {
                   </span>
                   <Badge tone={STATUS_TONE[u.status]}>{statusLabel(u)}</Badge>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                  <Badge tone="neutral">{ROLE_LABEL[u.role]}</Badge>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                  <span>
+                    <Badge tone="neutral">{ROLE_LABEL[u.role]}</Badge>
+                    {u.garageName && <small style={{ display: 'block', marginTop: 4, overflowWrap: 'anywhere' }}>{u.garageName}</small>}
+                  </span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{renderActions(u)}</span>
                 </div>
               </div>
@@ -178,7 +178,7 @@ export function UtilisateursPage() {
           </QueryState>
         ) : (
         <div className="pc-table-scroll">
-        <div style={{ minWidth: 680 }}>
+        <div style={{ minWidth: 720 }}>
         <div
           style={{
             display: 'grid',
@@ -209,11 +209,14 @@ export function UtilisateursPage() {
                   <span style={{ display: 'block', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 13.5, color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {u.fullName}
                   </span>
-                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-muted)' }}>{u.email ?? u.phone}</span>
+                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>{u.email ?? u.phone}</span>
                 </span>
               </span>
               <span style={cell}>
-                <Badge tone="neutral">{ROLE_LABEL[u.role]}</Badge>
+                <span>
+                    <Badge tone="neutral">{ROLE_LABEL[u.role]}</Badge>
+                    {u.garageName && <small style={{ display: 'block', marginTop: 4, overflowWrap: 'anywhere' }}>{u.garageName}</small>}
+                  </span>
               </span>
               <span style={cell}>
                 <Badge tone={STATUS_TONE[u.status]}>{statusLabel(u)}</Badge>
@@ -235,13 +238,14 @@ export function UtilisateursPage() {
         </div>
       </Panel>
 
-      <UserFormDialog open={createOpen} onClose={() => setCreateOpen(false)} />
-      <UserFormDialog open={!!editing} user={editing} onClose={() => setEditing(null)} />
+      {createOpen && managesAccounts(actor?.role) && <UserFormDialog open onClose={() => setCreateOpen(false)} />}
+      {editing && managesAccounts(actor?.role, editing.role) &&
+        <UserFormDialog open user={editing} onClose={() => setEditing(null)} />}
 
       <UserDetailDialog user={viewing} onClose={() => setViewing(null)} />
 
       <Dialog
-        open={!!deleting}
+        open={!!deleting && managesAccounts(actor?.role, deleting.role)}
         title="Supprimer l'utilisateur"
         icon="delete_forever"
         iconTone="danger"
@@ -249,7 +253,7 @@ export function UtilisateursPage() {
       >
         <p style={{ margin: 0 }}>
           Voulez-vous vraiment supprimer <strong>{deleting?.fullName}</strong> ({deleting?.email ?? deleting?.phone}) ?
-          Cette action est définitive.
+          Le compte sera marqué comme supprimé. Son historique sera conservé.
         </p>
         <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
           <Button variant="secondary" onClick={() => setDeleting(null)} block>
@@ -262,7 +266,7 @@ export function UtilisateursPage() {
       </Dialog>
 
       <Dialog
-        open={!!resetting}
+        open={!!resetting && managesAccounts(actor?.role, resetting.role)}
         title="Réinitialiser le PIN"
         icon="lock_reset"
         iconTone="primary"
@@ -312,6 +316,7 @@ function UserDetailDialog({ user, onClose }: { user: User | null; onClose: () =>
             <DetailRow label="Ville">{user.city}</DetailRow>
             <DetailRow label="Région">{user.region}</DetailRow>
             <DetailRow label="Genre">{user.gender}</DetailRow>
+            <DetailRow label="Garage">{garageName(user)}</DetailRow>
             <DetailRow label="Zone">{user.zoneName ?? user.primaryZoneName}</DetailRow>
           </DetailList>
         </DetailSection>

@@ -1,3 +1,4 @@
+import { usePagedSearch } from '@/lib/pageState'
 // Ecran admin generique de gestion des referentiels editables.
 //
 // Les trois listes (vehicle-types, document-types, expense-categories)
@@ -87,13 +88,16 @@ const CONFIG: Record<ReferenceType, Config> = {
   },
   'document-types': {
     title: 'Types de document',
-    subtitle: 'Permis, carte grise, assurance, CNI… demandés aux chauffeurs et véhicules.',
+    subtitle: 'Les pièces obligatoires du chauffeur et du véhicule déterminent la validation du dossier. Toute modification des exigences recalcule les dossiers existants.',
     extraFields: ['appliesTo', 'isRequired'],
     extraColumns: [
       {
         key: 'appliesTo',
         label: 'Concerne',
-        render: (item) => (item as DocumentTypeItem).appliesTo,
+        render: (item) => {
+          const scope = (item as DocumentTypeItem).appliesTo
+          return scope === 'driver' ? 'Chauffeur' : scope === 'vehicle' ? 'Véhicule' : 'Utilisateur'
+        },
       },
       {
         key: 'isRequired',
@@ -297,9 +301,8 @@ function buildPayload(form: FormState, type: ReferenceType): ReferencePayload {
 
 export function ReferenceDataPage({ type }: Props) {
   const config = CONFIG[type]
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const listQ = useAdminReferenceList(type, { page, limit: 20, ...(search ? { search } : {}) })
+  const { search, setSearch, term, page, setPage } = usePagedSearch()
+  const listQ = useAdminReferenceList(type, { page, limit: 20, ...(term ? { search: term } : {}) })
   const create = useCreateReferenceItem(type)
   const update = useUpdateReferenceItem(type)
   const deactivate = useDeactivateReferenceItem(type)
@@ -382,11 +385,13 @@ export function ReferenceDataPage({ type }: Props) {
   }
 
   async function toggleActive(item: AnyItem) {
-    if (item.isActive) {
-      // Desactivation = suppression douce cote API.
-      await deactivate.mutateAsync(item.id)
-    } else {
-      await update.mutateAsync({ id: item.id, payload: { isActive: true } })
+    try {
+      // La désactivation conserve les pièces déjà déposées pour consultation.
+      if (item.isActive) await deactivate.mutateAsync(item.id)
+      else await update.mutateAsync({ id: item.id, payload: { isActive: true } })
+      setToast(item.isActive ? 'Élément désactivé.' : 'Élément réactivé.')
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Modification impossible.')
     }
   }
 
@@ -408,7 +413,7 @@ export function ReferenceDataPage({ type }: Props) {
             icon="search"
             placeholder="Rechercher par code ou libellé…"
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 240, maxWidth: 360 }}
           />
 

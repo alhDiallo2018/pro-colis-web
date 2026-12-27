@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "check:contracts": "node scripts/verify-api-contract.mjs",
     "build:check": "npm run build",
     "lint": "oxlint",
     "typecheck": "tsc -b --noEmit",
@@ -13,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "splash": "node scripts/generate-ios-splash.mjs"
+    "splash": "node scripts/generate-ios-splash.mjs",
+    "favicon": "node scripts/generate-favicon.mjs"
   },
   "dependencies": {
     "@grafana/faro-web-sdk": "^2.9.0",

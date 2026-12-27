@@ -7,7 +7,7 @@ import { confirmPaydunyaPayment } from '@/lib/api/paydunya'
 import { formatFcfa } from '@/lib/format'
 import { useAuthStore } from '@/store/auth'
 import { homeForRole } from '@/routes/paths'
-import { useSupportContact } from '@/lib/usePublicConfig'
+import { SupportEmailLink } from '@/features/marketing/SupportLinks'
 
 type UiState = 'success' | 'pending' | 'failed'
 
@@ -56,7 +56,6 @@ export function PaymentStatusPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [params] = useSearchParams()
-  const support = useSupportContact()
   const user = useAuthStore((s) => s.user)
   const token = params.get('token') || params.get('invoice_token') || ''
 
@@ -172,9 +171,7 @@ export function PaymentStatusPage() {
 
       <p style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--text-faint)', marginTop: 18 }}>
         Un doute sur ce paiement ? Écrivez-nous à{' '}
-        <a href={`mailto:${support.email}`} style={{ color: 'var(--color-primary)' }}>
-          {support.email}
-        </a>
+        <SupportEmailLink />
       </p>
     </MarketingLayout>
   )

@@ -1,14 +1,20 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { useAuthStore } from '@/store/auth'
+import { garageId } from '../staff/access'
 import * as roles from '@/lib/api/roles'
 import type { ListParams } from '@/lib/api/types'
 import { queryClient } from '@/lib/queryClient'
 
 export function useGarageParcels(params: ListParams = {}) {
-  return useQuery({ queryKey: ['garage', 'parcels', params], queryFn: () => roles.garageParcels(params) })
+  const actor = useAuthStore(s => s.user)
+  const id = actor && garageId(actor)
+  return useQuery({ queryKey: ['garage', 'parcels', actor?.id, id, params], enabled: !!id, queryFn: () => roles.garageParcels(params) })
 }
 
 export function useGarageDrivers() {
-  return useQuery({ queryKey: ['garage', 'drivers'], queryFn: () => roles.garageDrivers() })
+  const actor = useAuthStore(s => s.user)
+  const id = actor && garageId(actor)
+  return useQuery({ queryKey: ['garage', 'drivers', actor?.id, id], enabled: !!id, queryFn: () => roles.garageDrivers() })
 }
 
 export function useAssignDriver() {

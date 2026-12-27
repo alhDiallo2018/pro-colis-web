@@ -1,5 +1,8 @@
+import { usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { managesPlatform } from '../staff/access'
+import { useAuthStore } from '@/store/auth'
 import { Avatar, Badge, Button, Dialog, Input, StatBox, Tabs, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
@@ -60,9 +63,10 @@ function MobileField({ label, children }: { label: string; children: React.React
 }
 
 export function DriverDetailPage() {
+  const canManageWallet = useAuthStore(s => managesPlatform(s.user?.role))
   const isMobile = useIsMobile()
   const { userId } = useParams<{ userId: string }>()
-  const [tab, setTab] = useState('reputation')
+  const [tab, setTab] = usePageState('tab', 'reputation')
   const [rechargeOpen, setRechargeOpen] = useState(false)
   const [debitOpen, setDebitOpen] = useState(false)
   const [errorToast, setErrorToast] = useState<string | null>(null)
@@ -70,9 +74,9 @@ export function DriverDetailPage() {
   const [detailWalletTx, setDetailWalletTx] = useState<WalletTransaction | null>(null)
 
   const driverQuery = useDriverDetail(userId)
-  const scoreHistoryQuery = useScoreHistory(userId)
-  const walletQuery = useWallet(userId)
-  const walletTxQuery = useWalletTransactions(userId)
+  const scoreHistoryQuery = useScoreHistory(tab === 'reputation' ? userId : undefined)
+  const walletQuery = useWallet(tab === 'finance' ? userId : undefined)
+  const walletTxQuery = useWalletTransactions(tab === 'finance' ? userId : undefined)
 
   const driver = driverQuery.data
   const user = driver?.user
@@ -271,14 +275,14 @@ export function DriverDetailPage() {
                         <StatBox icon="shopping_cart" tone="red" value={formatFcfa(wallet.totalSpent)} label="Total consommé" />
                       </div>
 
-                      <div style={{ display: 'flex', gap: 10 }}>
+                      {canManageWallet && <div style={{ display: 'flex', gap: 10 }}>
                         <Button icon="add" variant="primary" onClick={() => setRechargeOpen(true)}>
                           Recharger
                         </Button>
                         <Button icon="remove" variant="danger" onClick={() => setDebitOpen(true)}>
                           Débiter
                         </Button>
-                      </div>
+                      </div>}
 
                       <Panel title="Historique des transactions wallet" flush>
                         {isMobile ? (
@@ -388,7 +392,7 @@ export function DriverDetailPage() {
         )}
       </QueryState>
 
-      {userId && (
+      {canManageWallet && userId && (
         <RechargeWalletDialog
           userId={userId}
           open={rechargeOpen}
@@ -396,7 +400,7 @@ export function DriverDetailPage() {
           mutation={rechargeMutation}
         />
       )}
-      {userId && (
+      {canManageWallet && userId && (
         <DebitWalletDialog
           userId={userId}
           open={debitOpen}

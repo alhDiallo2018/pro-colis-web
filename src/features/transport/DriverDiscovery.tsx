@@ -6,6 +6,7 @@ import { TransportMap } from './TransportMap'
 import { useFreshFeed } from './useFreshFeed'
 import { usePollingConfig } from '@/lib/usePublicConfig'
 export interface NearbyDriver extends User {
+  featured?: boolean
   distanceKm: number
   vehicleCapacity: number
   locationUpdatedAt: string
@@ -165,7 +166,7 @@ export function DriverDiscovery({ zone, weight, onWeight, value, onChange, vehic
             aria-pressed={value === d.id}
             onClick={() => onChange(d)}
           >
-            <strong>{d.fullName}</strong>
+            <strong>{d.fullName}</strong>{d.featured && <small> · Mis en avant</small>}
             <br />
             {vehicleTypes.find((t) => t.value === d.vehicleType)?.label} · {d.vehicleCapacity} kg
             <br />

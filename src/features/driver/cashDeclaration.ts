@@ -8,6 +8,7 @@ const PICKED_UP_STATUSES = ['picked_up', 'in_transit', 'arrived', 'out_for_deliv
 /** Montant convenu de la course, dans l'ordre de priorité retenu par le mobile. */
 export function payableAmount(parcel: Parcel): number {
   const candidates = [
+    parcel.totalAmount,
     parcel.negotiatedPrice,
     parcel.bids?.find((bid) => bid.id === parcel.selectedBidId)?.price,
     parcel.price,
@@ -37,7 +38,7 @@ export function isCashDeclared(parcel: Parcel): boolean {
   return isCashParcel(parcel) && parcel.paymentStatus === 'processing'
 }
 
-function hasBeenPickedUp(parcel: Parcel): boolean {
+export function hasBeenPickedUp(parcel: Parcel): boolean {
   return Boolean(parcel.pickupDate) || PICKED_UP_STATUSES.includes(parcel.status)
 }
 
@@ -47,7 +48,8 @@ function hasBeenPickedUp(parcel: Parcel): boolean {
  */
 export function needsCashDeclaration(parcel: Parcel): boolean {
   if (!isCashParcel(parcel)) return false
-  if (parcel.status === 'cancelled') return false
+  if (parcel.status === 'cancelled' || parcel.cashCollectionOpen === false || parcel.cashCollectedAt) return false
+  if (parcel.paymentStatus === 'paid' || parcel.paymentStatus === 'refunded') return false
   if (parcel.paymentStatus === 'completed' || isCashDeclared(parcel)) return false
   if (payableAmount(parcel) <= 0) return false
   return resolvedCollectionPoint(parcel) === 'sender_pickup' ? hasBeenPickedUp(parcel) : parcel.status === 'delivered'

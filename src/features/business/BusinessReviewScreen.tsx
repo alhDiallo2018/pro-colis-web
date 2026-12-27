@@ -1,3 +1,4 @@
+import { PlanSettings } from './Membership'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Input, Toast } from '@/ds'
@@ -8,7 +9,7 @@ import './business.css'
 type Application = Profile & { owner: { fullName: string; phone: string } }
 const path = '/admin/business-profiles'
 const queryKey = ['admin', 'business-profiles']
-const statuses = { pending: 'À examiner', approved: 'Actifs', rejected: 'Refusés ou suspendus' }
+const statuses = { pending: 'À examiner', approved: 'Dossiers validés', rejected: 'Refusés ou suspendus' }
 
 export default function BusinessReviewScreen() {
   const qc = useQueryClient()
@@ -26,6 +27,7 @@ export default function BusinessReviewScreen() {
   const visible = profiles.filter(item => item.status === filter)
   return <div className="business-page">
     <header><small>Administration</small><h1>Comptes professionnels</h1></header>
+    <PlanSettings />
     {list.isError && <Button onClick={() => list.refetch()}>Recharger les demandes</Button>}
     {list.isLoading && <p>Chargement…</p>}
     {list.data && <>
@@ -72,7 +74,7 @@ function Review({ row }: { row: Application }) {
         <Button variant="ghost" onClick={() => setReject(false)}>Annuler</Button>
       </div>
     </> : <div className="business-actions">
-      {row.status === 'pending' && <Button disabled={review.isPending} onClick={() => review.mutate('approved')}>Activer le compte</Button>}
+      {row.status === 'pending' && <Button disabled={review.isPending} onClick={() => review.mutate('approved')}>Valider le dossier</Button>}
       <Button variant="secondary" disabled={review.isPending} onClick={() => setReject(true)}>
         {row.status === 'approved' ? 'Suspendre l’accès professionnel' : 'Refuser'}
       </Button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { usePagedSearch } from '@/lib/pageState'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Avatar, Badge, Button, Input, type AvatarStatus } from '@/ds'
@@ -6,6 +6,7 @@ import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
 import { RecipientSelectionActions, useRecipientSelection } from '@/components/RecipientSelection'
 import { listMessageRecipients } from '@/lib/api/manualMessages'
+import { garageId, garageName } from '../staff/access'
 import { useAuthStore } from '@/store/auth'
 
 const AVATAR_STATUS: Record<string, AvatarStatus> = { available: 'online', busy: 'busy', offline: 'offline' }
@@ -16,19 +17,12 @@ const STATUS_LABEL: Record<string, { label: string; tone: 'green' | 'amber' | 'n
 export function ChauffeursPage() {
   const actor = useAuthStore(state => state.user)
   const selection = useRecipientSelection()
-  const [search, setSearch] = useState('')
-  const [term, setTerm] = useState('')
-  const [page, setPage] = useState(1)
-  useEffect(() => {
-    // Une pagination sans changement de recherche ne doit pas être annulée
-    // par le délai initial du champ de recherche.
-    if (search.trim() === term) return
-    const timer = setTimeout(() => { setTerm(search.trim()); setPage(1) }, 250)
-    return () => clearTimeout(timer)
-  }, [search, term])
+  const garage = actor && garageId(actor)
+  const { search, setSearch, term, page, setPage } = usePagedSearch()
   // Le filtre chauffeur et le périmètre de l'admin sont appliqués en BD, avant
   // pagination. Une recherche retrouve aussi les chauffeurs hors ligne.
-  const query = useQuery({ queryKey: ['message-recipients', actor?.id, 'driver', term, page],
+  const query = useQuery({ queryKey: ['message-recipients', actor?.id, actor?.role, garage, 'driver', term, page],
+    enabled: actor?.role !== 'admin' || !!garage,
     queryFn: () => listMessageRecipients({ role: 'driver', search: term, page, limit: 20 }) })
   const drivers = query.data?.users ?? []
   const stale = query.isFetching || search.trim() !== term
@@ -38,7 +32,7 @@ export function ChauffeursPage() {
       <div className="cm-page-head-body">
         <h1>Chauffeurs</h1>
         <p className="cm-page-head-sub">
-          Annuaire des chauffeurs de la plateforme
+          {actor?.role === 'admin' ? garageName(actor) ?? 'Aucun garage affecté' : 'Annuaire des chauffeurs de la plateforme'}
           {query.data?.pagination.total != null && <> · <strong>{query.data.pagination.total}</strong></>}
         </p>
       </div>

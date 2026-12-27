@@ -1,0 +1,41 @@
+.departure-owner, .departure-driver {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-strong);
+  text-align: left;
+}
+.departure-owner {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  background: var(--teal-50);
+  color: var(--teal-800);
+}
+.departure-driver {
+  background: var(--surface-card);
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.departure-driver > span:nth-child(2) { flex: 1; min-width: 0; }
+.departure-owner span, .departure-driver small { font-size: 13px; }
+.departure-driver small { display: block; margin-top: 4px; color: var(--text-muted); }
+.departure-shortcuts { display: flex; gap: 8px; flex-wrap: wrap; }
+.departure-shortcuts button {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--teal-800);
+  border-radius: 22px;
+  padding: 10px 12px;
+  min-height: 42px;
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+.departure-driver:is(:hover, :focus-visible), .departure-shortcuts button:is(:hover, :focus-visible) {
+  background: var(--teal-50);
+  border-color: var(--teal-600);
+}

@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import { Button, Dialog, Input, SegmentedControl } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -31,8 +32,8 @@ const TABLE_MIN_WIDTH = 940
 
 export function WithdrawalsPage() {
   const isMobile = useIsMobile()
-  const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
+  const [status, setStatus] = usePageState('status', '')
+  const [page, setPage] = usePageState('page', 1)
   const limit = 20
 
   const params = { page, limit, ...(status ? { status } : {}) }

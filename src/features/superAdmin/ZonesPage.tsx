@@ -1,6 +1,7 @@
+import { usePageState } from '@/lib/pageState'
 import { useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Dialog, IconButton, Input, Select, Switch, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
@@ -25,10 +26,10 @@ export function ZonesPage() {
   const zones = useMemo(() => zonesData?.zones ?? [], [zonesData])
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const [search, setSearch] = useState('')
-  const [country, setCountry] = useState('')
-  const [zoneType, setZoneType] = useState('')
-  const [status, setStatus] = useState('')
+  const [search, setSearch] = usePageState('search', '')
+  const [country, setCountry] = usePageState('country', '')
+  const [zoneType, setZoneType] = usePageState('zoneType', '')
+  const [status, setStatus] = usePageState('status', '')
   const [editing, setEditing] = useState<Zone | null>(null)
   const [viewing, setViewing] = useState<Zone | null>(null)
   const [deleting, setDeleting] = useState<Zone | null>(null)
@@ -36,8 +37,10 @@ export function ZonesPage() {
   const [, setDriversZoneId] = useState<string | null>(null)
 
   const createOpen = searchParams.get('new') === '1'
-  const openCreate = () => setSearchParams({ new: '1' })
-  const closeCreate = () => setSearchParams({})
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const openCreate = () => setSearchParams({ new: '1' }, { preventScrollReset: true, state: { fromZones: true } })
+  const closeCreate = () => state?.fromZones ? navigate(-1) : setSearchParams({}, { replace: true, preventScrollReset: true })
 
   const updateMutation = useUpdateZone()
   const deleteMutation = useDeleteZone()

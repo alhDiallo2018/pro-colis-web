@@ -30,9 +30,26 @@ export function notificationAction(
   notification: AppNotification,
   role: Role | undefined,
 ): NotificationAction | null {
+  // Une course est réservée aux chauffeurs sollicités. Éviter le lien
+  // générique des offres commerciales quand le rôle a changé.
+  if (notification.type === 'dispatch_offer') {
+    return role === 'driver' ? { label: 'Voir la course', to: '/driver' } : null
+  }
+  if (role === 'driver' && notification.type === 'commission_debt') {
+    return { label: 'Régler mes commissions', to: '/driver/dettes' }
+  }
+  if (role === 'driver' && notification.type === 'parcel_payment_changed' && notification.data?.delivered) {
+    return { label: 'Voir la livraison', to: '/driver/historique' }
+  }
+  if (role === 'driver' && notification.type.startsWith('identity_')) {
+    return { label: 'Voir mes documents', to: '/driver/documents' }
+  }
   if (role === 'driver' && notification.type === 'handover_initiated') {
     const id = dataString(notification, 'handoverId')
     return { label: 'Recevoir le colis', to: '/driver/handovers/confirmer' + (id ? '?handoverId=' + encodeURIComponent(id) : '') }
+  }
+  if (notification.type === 'membership_paid' && (role === 'client' || role === 'driver')) {
+    return { label: 'Voir mon abonnement', to: role === 'driver' ? '/driver/parametres' : '/client/professionnel' }
   }
   if (role === 'super_admin' && notification.type === 'business_requested') {
     return { label: 'Examiner les demandes', to: '/admin/professionnels' }

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -20,12 +21,17 @@ vi.mock('@/features/driver/CommissionDebtNotice', () => ({CommissionDebtNotice: 
 vi.mock('@/features/driver/CreateAnnonceDialog', () => ({CreateAnnonceDialog: () => null}))
 vi.mock('@/features/driver/DeliveryDialog', () => ({DeliveryDialog: ({parcel}: {parcel:unknown}) => parcel ? <p>Code demandé</p> : null}))
 vi.mock('@/features/driver/DeclareCashDialog', () => ({DeclareCashDialog: () => null}))
-vi.mock('@/features/driver/PayCommissionDialog', () => ({PayCommissionDialog: () => null}))
 vi.mock('@/features/driver/ItineraireDialog', () => ({ItineraireDialog: ({open}: {open:boolean}) => open ? <p>Itinéraire ouvert</p> : null}))
 vi.mock('@/components/ParcelDetailDialog', () => ({ParcelDetailDialog: ({parcel}: {parcel:unknown}) => parcel ? <p>Détail ouvert</p> : null}))
 const query = (data?: unknown) => ({data, isLoading:false,isError:false,refetch:vi.fn()})
 function Location() {const location=useLocation();return <output aria-label="Destination">{location.pathname + location.search}</output>}
-function show(node: React.ReactNode) {return render(<MemoryRouter>{node}<Location /></MemoryRouter>)}
+function show(node: React.ReactNode) {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}})
+  return render(<QueryClientProvider client={client}><MemoryRouter>{node}<Location /></MemoryRouter></QueryClientProvider>)
+}
+vi.mock('@/lib/api/dispatch', () => ({
+  dispatchApi: {active: async () => null, incoming: async () => ({offers: [], pollMs: 5000})},
+}))
 const parcel={id:'parcel-1',trackingNumber:'PC-TEST-1',status:'in_transit',departureCity:'Dakar',arrivalCity:'Thiès',receiverName:'Test',price:4500,senderId:'me',assignedDriverId:'me'}
 beforeEach(() => { state.parcels=query({parcels:[parcel]});state.offers=query([]);state.free=query({parcels:[]});state.proposals=query([]);state.advance=vi.fn();useAuthStore.setState({user:{id:'me',role:'client',driverStatus:'available'} as any}) })
 

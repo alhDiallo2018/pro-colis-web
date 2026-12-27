@@ -1,3 +1,4 @@
+import { useSiteContent } from './useSiteContent'
 import { useState } from 'react'
 import { Button, Input, Textarea, Toast } from '@/ds'
 import type { ToastTone } from '@/ds'
@@ -16,6 +17,7 @@ interface ContactErrors {
 }
 
 export function ContactPage() {
+  const site = useSiteContent()
   const accessToken = useAuthStore((s) => s.accessToken)
   const support = useSupportContact()
   const legal = useLegalConfig()
@@ -100,9 +102,9 @@ export function ContactPage() {
         <MarketingHero
             eyebrow="Support"
             eyebrowIcon="support_agent"
-            title={<>CONTACT</>}
-            lead="SendProColis — Nous sommes à votre écoute"
-            updated="17 juillet 2026"
+            title={site.contactTitle}
+            lead={site.contactLead}
+            updated={site.contactUpdated}
         />
         <div className="mkt-sections">
           <MarketingAlert tone="info" title={support.availability || 'Disponibilité du support'}>
@@ -112,10 +114,7 @@ export function ContactPage() {
           </MarketingAlert>
 
           <MarketingSection title="Nous contacter" icon="support_agent" iconTone="teal">
-            <p>
-              Notre équipe est à votre écoute pour toute question, suggestion ou assistance. N'hésitez pas à nous
-              joindre par l'un des moyens suivants.
-            </p>
+            <p>{site.contactParagraph1}</p>
 
             <div className="mkt-grid">
               {support.email ? (
@@ -152,7 +151,7 @@ export function ContactPage() {
                 <div className="mkt-contact-card-icon"><span className="material-symbols-rounded">pin_drop</span></div>
                 <div>
                   <div className="mkt-contact-card-label">Adresse</div>
-                  <div className="mkt-contact-card-value">{legal.address || '[À COMPLÉTER]'}</div>
+                  <div className="mkt-contact-card-value">{legal.address || site.location}</div>
                 </div>
               </div>
             </div>
@@ -202,10 +201,7 @@ export function ContactPage() {
           </MarketingSection>
 
           <MarketingSection title="Formulaire de contact" icon="mail" iconTone="indigo">
-            <p>
-              Vous pouvez également utiliser le formulaire ci-dessous pour nous envoyer un message.
-              Nous vous répondrons dans les plus brefs délais.
-            </p>
+            <p>{site.contactParagraph2}</p>
             <form onSubmit={onSubmit} noValidate className="mkt-form-grid" style={{ marginTop: 16 }}>
               <div className="mkt-form-field">
                 <Input

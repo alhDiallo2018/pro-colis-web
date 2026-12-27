@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { usePageState } from '@/lib/pageState'
+import { useMemo } from 'react'
 import { Badge, Icon, SegmentedControl, StatBox } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { BarChart } from '@/components/BarChart'
@@ -37,8 +38,8 @@ const FILTERS = [
 export function RevenusScreen() {
   const query = useDriverPayments()
   const cashQuery = useDriverCashDeclarations()
-  const [filter, setFilter] = useState('all')
-  const [visible, setVisible] = useState(PAGE_SIZE)
+  const [filter, setFilter] = usePageState('filter', 'all')
+  const [visible, setVisible] = usePageState('visible', PAGE_SIZE)
 
   const payments = useMemo(() => query.data ?? [], [query.data])
 

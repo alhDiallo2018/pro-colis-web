@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import * as observabilityApi from '@/lib/api/observability'
@@ -17,7 +18,15 @@ export const LOG_REFRESH_MS = 30_000
  * chaque tick si la fenêtre glissait sous les pieds de l'utilisateur.
  */
 export function useLogAnchor(autoRefresh: boolean, frozen: boolean) {
-  const [anchor, setAnchor] = useState(() => Date.now())
+  const [openedAt] = useState(() => Date.now())
+  const [saved, setAnchor] = usePageState('logAnchor', 0)
+  // L'heure fait partie de la clé des requêtes. On réutilise l'ancre au
+  // retour, sauf si une actualisation automatique est déjà échue.
+  const expired = autoRefresh && !frozen && openedAt - saved >= LOG_REFRESH_MS
+  const anchor = !saved || expired ? openedAt : saved
+  useEffect(() => {
+    if (saved !== anchor) setAnchor(anchor)
+  }, [saved, anchor, setAnchor])
 
   useEffect(() => {
     if (!autoRefresh || frozen) return
@@ -25,7 +34,7 @@ export function useLogAnchor(autoRefresh: boolean, frozen: boolean) {
       if (document.visibilityState === 'visible') setAnchor(Date.now())
     }, LOG_REFRESH_MS)
     return () => window.clearInterval(id)
-  }, [autoRefresh, frozen])
+  }, [autoRefresh, frozen, setAnchor])
 
   return { anchor, refresh: () => setAnchor(Date.now()) }
 }

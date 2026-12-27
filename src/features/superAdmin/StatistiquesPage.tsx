@@ -1,63 +1,74 @@
-import { Badge, StatBox } from '@/ds'
+import { Button, StatBox, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
-import { BarChart } from '@/components/BarChart'
-import { useAdminDrivers, useAdminZones, useAdminParcels, useAdminStats } from './hooks'
+import { usePlatformStats } from '../shared/profile/hooks'
+import { formatFcfa } from '@/lib/format'
 
-const VOLUME = [38, 44, 41, 52, 49, 61, 58, 67, 72, 70, 84, 100]
-const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
-const REVENUE = [52, 60, 48, 71, 66, 80, 74, 88, 92, 85, 96, 100]
-
-function prettyKey(k: string) {
-  return k.replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^\w/, (c) => c.toUpperCase())
-}
+const monthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric', timeZone: 'Africa/Dakar' })
 
 export function StatistiquesPage() {
-  const parcels = useAdminParcels()
-  const zones = useAdminZones()
-  const drivers = useAdminDrivers()
-  const stats = useAdminStats()
-
-  // Surface any numeric/string scalars the backend exposes, beyond our derived counts.
-  const extra = Object.entries(stats.data ?? {}).filter(
-    ([, v]) => typeof v === 'number' || typeof v === 'string',
-  ) as [string, number | string][]
-
+  const query = usePlatformStats()
+  const stats = query.data
+  const months = stats?.monthly ?? []
+  // Les deux échelles sont indépendantes. Les valeurs exactes restent lisibles
+  // sur mobile et un mois à zéro ne produit aucune barre.
+  const maxParcels = Math.max(1, ...months.map(m => m.parcels))
+  const maxAmount = Math.max(1, ...months.map(m => m.amount))
+  const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }
   return (
     <div className="cm-detail-page">
       <div className="cm-page-head">
         <div className="cm-page-head-body">
           <h1>Statistiques</h1>
-          <p className="cm-page-head-sub">Indicateurs de volume, activité et revenus</p>
+          <p className="cm-page-head-sub">Activité de la plateforme, toutes zones confondues</p>
         </div>
+        <Button variant="secondary" icon="refresh" loading={query.isFetching} onClick={() => void query.refetch()}>Actualiser</Button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 16 }}>
-        <StatBox icon="package_2" tone="primary" value={parcels.data?.pagination?.total ?? parcels.data?.parcels.length ?? '—'} label="Colis au total" delta={12} />
-        <StatBox icon="local_shipping" tone="green" value={drivers.data?.length ?? '—'} label="Chauffeurs" delta={4} />
-        <StatBox icon="garage" tone="amber" value={zones.data?.pagination?.total ?? zones.data?.zones.length ?? '—'} label="Zones" delta={2} />
-        <StatBox icon="task_alt" tone="neutral" value={(parcels.data?.parcels ?? []).filter((p) => p.status === 'delivered').length} label="Colis livrés" delta={9} />
+      {query.isError && <Toast tone="error" message={query.error.message} />}
+      <div style={grid}>
+        <StatBox icon="package_2" tone="primary" value={stats?.totalParcels ?? '—'} label="Total des colis" />
+        <StatBox icon="task_alt" tone="green" value={stats?.parcelsByStatus ? stats.parcelsByStatus.delivered ?? 0 : '—'} label="Livrés" />
+        <StatBox icon="local_shipping" tone="teal" value={stats?.parcelsInTransit ?? '—'} label="En transit" />
+        <StatBox icon="cancel" tone="amber" value={stats?.parcelsByStatus ? stats.parcelsByStatus.cancelled ?? 0 : '—'} label="Annulés" />
       </div>
-
-      <div className="pc-duo">
-        <Panel title="Volume de colis · 12 mois" action={<Badge tone="primary">+12%</Badge>}>
-          <BarChart bars={VOLUME} labels={MONTHS} height={140} />
-        </Panel>
-        <Panel title="Revenus · 12 mois" action={<Badge tone="green">+18%</Badge>}>
-          <BarChart bars={REVENUE} labels={MONTHS} height={140} highlightLast />
-        </Panel>
+      <Panel title="Activité des 12 derniers mois">
+        {months.length ? <>
+          <p style={{ marginTop: 0, color: 'var(--text-muted)', fontSize: 13 }}>
+            Colis créés et paiements validés. Le mois en cours est partiel.
+          </p>
+          <table style={{ width: '100%', fontSize: 13, fontVariantNumeric: 'tabular-nums', textAlign: 'right', borderSpacing: '6px 10px' }}>
+            <thead><tr>
+              <th scope="col" style={{ textAlign: 'left' }}>Mois</th>
+              <th scope="col">Colis</th>
+              <th scope="col">Paiements</th>
+            </tr></thead>
+            <tbody>
+              {months.slice().reverse().map(m => <tr key={m.month}>
+                <th scope="row" style={{ textAlign: 'left', fontWeight: 600 }}>
+                  {monthLabel.format(new Date(m.month + '-01T00:00:00Z'))}
+                </th>
+                <td style={{ width: '27%' }}>{m.parcels}
+                  <Meter value={m.parcels / maxParcels} color="var(--teal-600)" />
+                </td>
+                <td style={{ width: '42%', overflowWrap: 'anywhere' }}>{formatFcfa(m.amount)}
+                  <Meter value={m.amount / maxAmount} color="var(--amber-500)" />
+                </td>
+              </tr>)}
+            </tbody>
+          </table>
+        </> : <span>{query.isLoading ? 'Chargement…' : 'Historique mensuel indisponible.'}</span>}
+      </Panel>
+      <div style={grid}>
+        <StatBox icon="group" value={stats?.totalClients ?? '—'} label="Clients actifs" />
+        <StatBox icon="directions_car" value={stats?.totalDrivers ?? '—'} label="Chauffeurs actifs" />
+        <StatBox icon="garage" value={stats?.totalZones ?? '—'} label="Zones" />
+        <StatBox icon="payments" tone="green" value={stats ? formatFcfa(stats.totalRevenue) : '—'} label="Paiements validés au total" />
       </div>
-
-      {extra.length > 0 && (
-        <Panel title="Indicateurs détaillés">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14 }}>
-            {extra.map(([k, v]) => (
-              <div key={k} style={{ padding: 14, background: 'var(--surface-sunken)', borderRadius: 'var(--radius-md)' }}>
-                <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: 20, color: 'var(--text-strong)' }}>{String(v)}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{prettyKey(k)}</div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      )}
     </div>
   )
+}
+
+function Meter({ value, color }: { value: number; color: string }) {
+  return <div aria-hidden style={{ marginTop: 4, height: 4, background: 'var(--slate-100)', borderRadius: 4 }}>
+    <div style={{ width: value * 100 + '%', height: '100%', background: color, borderRadius: 4 }} />
+  </div>
 }

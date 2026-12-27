@@ -1,3 +1,5 @@
+import { useDebouncedValue } from '@/lib/useDebouncedValue'
+import { usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import { Avatar, Badge, Button, Input, Select, StatBox, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -62,10 +64,11 @@ export function ScoresPage() {
   const isMobile = useIsMobile()
   const [view, setView] = useState<'list' | 'detail'>('list')
   const [selectedUserId, setSelectedUserId] = useState<string>('')
-  const [search, setSearch] = useState('')
-  const [garage, setGarage] = useState('')
-  const [region, setRegion] = useState('')
-  const [level, setLevel] = useState('')
+  const [search, setSearch] = usePageState('search', '')
+  const term = useDebouncedValue(search.trim())
+  const [garage, setGarage] = usePageState('garage', '')
+  const [region, setRegion] = usePageState('region', '')
+  const [level, setLevel] = usePageState('level', '')
 
   const [addOpen, setAddOpen] = useState(false)
   const [removeOpen, setRemoveOpen] = useState(false)
@@ -78,7 +81,7 @@ export function ScoresPage() {
   const dash = dashQuery.data
 
   const listParams: Record<string, string | number | undefined> = {}
-  if (search) listParams.search = search
+  if (term) listParams.search = term
   if (garage) listParams.garage = garage
   if (region) listParams.region = region
   if (level) listParams.level = level

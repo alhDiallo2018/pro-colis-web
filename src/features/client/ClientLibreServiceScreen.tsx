@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { usePageState } from '@/lib/pageState'
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Input, ParcelCard, Select } from '@/ds'
 import { QueryState } from '@/components/QueryState'
@@ -27,9 +28,9 @@ export function ClientLibreServiceScreen() {
   const query = useMyParcels({ status: 'free' })
   const all = useMemo(() => query.data?.parcels ?? [], [query.data?.parcels])
 
-  const [search, setSearch] = useState('')
-  const [type, setType] = useState('')
-  const [sort, setSort] = useState('recent')
+  const [search, setSearch] = usePageState('search', '')
+  const [type, setType] = usePageState('type', '')
+  const [sort, setSort] = usePageState('sort', 'recent')
 
   const parcels = useMemo(() => {
     const q = search.trim().toLowerCase()

@@ -29,6 +29,14 @@ body {
 
 /* Material Symbols (matches the Flutter app's Material icon set) */
 .material-symbols-rounded {
+  /* Réserver la place du pictogramme pendant le chargement de la police
+     ou hors connexion, même pour les noms de ligatures très longs. */
+  display: inline-block;
+  width: 1em;
+  min-width: 1em;
+  white-space: nowrap;
+  overflow: hidden;
+  vertical-align: middle;
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
   font-size: 24px;
   line-height: 1;
@@ -55,3 +63,19 @@ body {
 @media (pointer: coarse) {
   button:not([role="switch"]) { min-height: 44px; }
 }
+
+.pc-dispute-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-strong);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.pc-dispute-row span { color: var(--teal-600); }

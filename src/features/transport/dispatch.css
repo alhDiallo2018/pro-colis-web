@@ -1,0 +1,50 @@
+.dispatch-box {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid var(--teal-200);
+  border-inline-start: 4px solid var(--teal-600);
+  background: var(--surface-card);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dispatch-box h3,
+.dispatch-box p {
+  margin: 0;
+  line-height: 1.45;
+}
+.dispatch-box h3 {
+  font-size: 18px;
+  font-weight: 700;
+}
+.dispatch-box h3 > :first-child {
+  vertical-align: middle;
+  margin-right: 8px;
+  color: var(--teal-700);
+}
+.dispatch-box p {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.dispatch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.dispatch-actions img {
+  object-fit: cover;
+  border-radius: 8px;
+}
+.dispatch-actions button {
+  min-height: 44px;
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  .dispatch-actions button {
+    flex: 1 1 100%;
+  }
+}

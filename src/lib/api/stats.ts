@@ -99,7 +99,7 @@ export async function garageStats(): Promise<GarageStats> {
   const { data } = await api.get('/garage-admin/stats')
   const s = (data.stats ?? data.data?.stats ?? {}) as Record<string, unknown>
   return {
-    zoneId: (s.zoneId as string) ?? null,
+    zoneId: ((s.zoneId ?? s.garageId) as string) ?? null,
     totalParcels: Number(s.totalParcels ?? 0),
     activeParcels: Number(s.activeParcels ?? 0),
     deliveredToday: Number(s.deliveredToday ?? 0),
@@ -111,6 +111,9 @@ export async function garageStats(): Promise<GarageStats> {
 
 /** GET /super-admin/stats — vue plateforme (super admin + support). */
 export interface GlobalStats {
+  availableDrivers?: number
+  parcelsByStatus?: Record<string, number>
+  monthly?: { month: string; amount: number; parcels: number }[]
   totalUsers: number
   totalDrivers: number
   totalClients: number
@@ -128,6 +131,9 @@ export async function globalStats(): Promise<GlobalStats> {
   const s = (data.stats ?? data.data?.stats ?? {}) as Record<string, unknown>
   const num = (key: string) => Number(s[key] ?? 0)
   return {
+    availableDrivers: s.availableDrivers == null ? undefined : num('availableDrivers'),
+    parcelsByStatus: s.parcelsByStatus as GlobalStats['parcelsByStatus'],
+    monthly: Array.isArray(s.monthly) ? s.monthly : undefined,
     totalUsers: num('totalUsers'),
     totalDrivers: num('totalDrivers'),
     totalClients: num('totalClients'),

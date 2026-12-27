@@ -1,3 +1,5 @@
+import { BatchEvents } from './BatchEvents'
+import { requireLists } from '@/lib/api/response'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -26,7 +28,7 @@ export default function BatchScreen() {
   const [reference, setReference] = useState('')
   const [id, setId] = useState('')
   const queryKey = ['business', owner, 'lots']
-  const list = useQuery({ queryKey, queryFn: async () => (await api.get<{ batches: Batch[] }>('/shipment-batches')).data.batches })
+  const list = useQuery({ queryKey, queryFn: async () => requireLists((await api.get<{ batches: Batch[] }>('/shipment-batches')).data, 'les lots', 'batches').batches })
   const create = useMutation({
     networkMode: 'always',
     mutationFn: async () => (await api.post<{ batch: Batch }>('/shipment-batches', { label, reference })).data.batch,
@@ -68,7 +70,11 @@ function BatchDetails({ id, owner }: { id: string; owner?: string }) {
   const path = '/shipment-batches/' + id
   const batch = useQuery({
     queryKey: ['business', owner, 'lots', id],
-    queryFn: async () => (await api.get<{ batch: Batch }>(path)).data.batch,
+    queryFn: async () => {
+      const { data } = await api.get<{ batch: Batch }>(path)
+      if (data.batch?.parcels !== undefined) requireLists(data.batch, 'le lot', 'parcels')
+      return data.batch
+    },
   })
   const open = batch.data?.status === 'draft' || batch.data?.status === 'open'
   const available = useQuery({
@@ -92,6 +98,7 @@ function BatchDetails({ id, owner }: { id: string; owner?: string }) {
   if (!row) return batch.isError ? <Button onClick={() => batch.refetch()}>Recharger le lot</Button> : <p>Chargement du lot…</p>
   return <Card><div className="business-stack">
     <h2>{title(row)}</h2>
+    <BatchEvents id={row.id} parcels={row.parcels} editable={open} />
     <p>{states[row.status]} · {row.totalParcels} colis · {row.totalWeightKg} kg {row.reference && ' · ' + row.reference}</p>
     {change.error && <Toast tone="error" message={change.error.message} />}
     {row.parcels?.map(parcel => <div key={parcel.id} className="business-row business-line">

@@ -2,7 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom'
 import { DashboardLayout, type NavSection } from '@/layouts/DashboardLayout'
 import { NavButton, NotifButton } from '@/components/actions'
 import { BroadcastBanner } from '@/components/BroadcastBanner'
-import { useBusinessProfile } from '@/features/business/profile'
+import { hasProfessional, useBusinessProfile } from '@/features/business/profile'
 import { BusinessScreen } from './screens'
 
 const CLIENT_NAV: NavSection[] = [
@@ -51,7 +51,7 @@ const PROFESSIONAL_NAV: NavSection[] = [
 ]
 
 export function ClientLayout() {
-  const professional = useBusinessProfile().data?.profile?.status === 'approved'
+  const professional = hasProfessional(useBusinessProfile().data)
   return (
         <DashboardLayout
           nav={professional ? PROFESSIONAL_NAV : CLIENT_NAV}
@@ -73,5 +73,5 @@ export function ClientLayout() {
 export function ProfessionalOnly() {
   const query = useBusinessProfile()
   if (!query.data) return <BusinessScreen />
-  return query.data.profile?.status === 'approved' ? <Outlet /> : <Navigate replace to="/client/professionnel" />
+  return hasProfessional(query.data) ? <Outlet /> : <Navigate replace to="/client/professionnel" />
 }

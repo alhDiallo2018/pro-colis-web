@@ -12,6 +12,7 @@ export interface SystemConfigKey {
  *  - `groups` regroupe les clés par préfixe (ex. `timings`, `limits`, …).
  *  - `keys` liste à plat (utile pour un éditeur avancé "clé par clé"). */
 export interface SystemConfigDump {
+  defaults?: Record<string, unknown>
   groups: Record<string, unknown>
   keys: SystemConfigKey[]
   count: number
@@ -29,6 +30,7 @@ export interface SystemConfigUpdate {
 export async function getSystemConfig(): Promise<SystemConfigDump> {
   const { data } = await api.get('/admin/system-config')
   return {
+    defaults: data?.defaults ?? {},
     groups: (data?.groups ?? {}) as Record<string, unknown>,
     keys: Array.isArray(data?.keys) ? (data.keys as SystemConfigKey[]) : [],
     count: typeof data?.count === 'number' ? data.count : 0,

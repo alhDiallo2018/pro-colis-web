@@ -429,8 +429,7 @@ export function DriverPointsScreen() {
               lineHeight: 1.5,
             }}
           >
-            Le portefeuille permet de payer les commissions sur les livraisons. Vous serez redirigé vers PayDunya pour
-            effectuer le paiement.
+            La recharge passe par PayDunya. Elle couvre d’abord les commissions dues, puis le reste est ajouté au solde.
           </div>
         </div>
       </Dialog>

@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProColis · Un colis, plusieurs transporteurs</title>
+<style>
+:root{--ink:#112f2e;--teal:#00695e;--mint:#dbf2df;--gold:#ffbc54;--line:#d3ded6;--muted:#4c665e;--paper:#f6f6ee;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 "Avenir Next","Trebuchet MS",sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:18px 0;border-bottom:1px solid #afc5b8}
+main{max-width:1180px;padding:0 32px 36px;margin:auto}
+.brand{font-weight:900;font-size:23px;letter-spacing:-1px;display:flex;align-items:center;gap:9px}
+.brand svg{width:32px}
+.kicker,dt,.step small,footer{font:600 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.stamp{border:1px solid #7d9284;padding:5px 9px;border-radius:4px}
+h1{font:normal clamp(35px,4.3vw,62px)/1.08 Georgia,serif;letter-spacing:-.045em;margin:26px 0 20px}
+h1 i{color:var(--teal)}
+nav{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:22px}
+button,select{font:inherit;font-weight:700;cursor:pointer}
+button{color:var(--ink);background:transparent;border:1px solid #b9cabb;border-radius:9px;padding:10px 15px;min-height:44px;font-size:14px}
+button:hover{background:#e4eae1}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #d77c18;outline-offset:3px}
+button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+nav button{flex:1;white-space:nowrap}
+.hero{background:var(--ink);color:#fffef2;padding:26px 30px 23px;border-radius:18px 18px 0 0}
+.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hero .kicker{color:#c6dfcc}
+h2{font-size:clamp(24px,3vw,38px);line-height:1.13;letter-spacing:-.04em;margin:8px 0}
+.reference{font:14px var(--mono);border:1px solid #72918a;border-radius:6px;padding:8px 11px}
+.track{display:flex;margin:26px 0 10px;list-style:none;padding:0}
+.stop{flex:1;min-width:0;font-size:14px;position:relative;line-height:1.22}
+.stop:before,.stop:after{content:"";display:block}
+.stop:before{height:3px;background:repeating-linear-gradient(to right,#81a8a0 0 6px,transparent 6px 10px);position:absolute;top:8px;width:100%}
+.stop:last-child:before{display:none}
+.stop:after{height:12px;width:12px;border-radius:50%;border:3px solid #86aaa0;background:var(--ink);position:absolute;top:0}
+.stop.done:after,.stop.done:before{background:var(--mint);border-color:var(--mint)}
+.stop.current:after{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 5px #ffffff24}
+.stop span{display:block;padding:30px 8px 0 0;overflow-wrap:anywhere}
+.stop.current{color:var(--gold);font-weight:700}
+.hero p{font-size:14px;color:#c6dfcc;margin:18px 0 0}
+.layout{display:grid;grid-template-columns:1.1fr 1fr .87fr;background:#fffef8;border:1px solid var(--line);border-top:none;border-radius:0 0 18px 18px}
+section,aside{padding:26px;min-width:0}
+section+section,aside{border-left:1px dashed #b8c9bb}
+section>.kicker,aside>.kicker{color:var(--teal);margin-bottom:13px}
+h3{margin:0 0 8px;font-size:21px;letter-spacing:-.035em;line-height:1.25}
+p{font-size:15px;margin:4px 0 12px;color:var(--muted)}
+label{font-size:14px;font-weight:700}
+select{display:block;border:1px solid #b7cabc;color:var(--ink);background:white;border-radius:7px;width:100%;padding:11px 9px;margin:6px 0 14px;font-size:14px}
+select:disabled{opacity:.85;background:#f0f2eb;cursor:default}
+.total{font:bold 23px/1.2 var(--mono);letter-spacing:-.045em}
+dl{font-size:14px;margin:8px 0 15px}
+dl div{margin:5px 0;display:flex;justify-content:space-between;gap:12px}
+dt{font:inherit;letter-spacing:normal;text-transform:none}
+dd{margin:0;white-space:nowrap;font:14px var(--mono)}
+hr{margin:16px 0;border:0;border-top:1px solid var(--line)}
+.cost{font-size:12px;color:var(--muted)}
+.step{padding:16px;border-radius:12px;background:var(--mint);margin:14px 0}
+.step small{display:block;color:var(--teal);margin-bottom:6px}
+.step b{font-size:17px}
+.action{width:100%;background:var(--gold);border:1px solid #e4a444;color:#241e0c}
+.action:hover{background:#ffcb76}
+.minor{margin-top:9px;width:100%}
+.alert{background:#fff0d8;color:#743509}
+.alert small{color:#743509}
+aside ol{list-style:none;padding:0;margin:0}
+aside li{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+aside li:first-child{font-weight:bold;color:var(--teal)}
+aside li span{font:11px var(--mono);color:#658578;margin-right:9px}
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}
+.guide article{padding:14px 0;border-top:2px solid var(--ink)}
+.guide p{font-size:15px}
+footer{margin-top:10px;color:var(--muted);letter-spacing:.04em}
+@media(max-width:940px){.layout{grid-template-columns:1fr 1fr}aside{grid-column:1/-1;border-left:none;border-top:1px dashed #b8c9bb}section,aside{padding:22px}main{padding:0 18px 24px}}
+@media(max-width:625px){
+main{padding:0 13px 24px}header{padding:12px 0}.stamp{font-size:10px;letter-spacing:0}.brand{font-size:20px}
+h1{margin:18px 0}nav{display:grid;grid-template-columns:1fr 1fr;margin-bottom:14px}nav button{white-space:normal;padding:7px 5px}nav button:first-child{grid-column:1/-1}
+.hero{padding:18px}.reference{font-size:11px;padding:5px 7px}.track{margin-top:20px}.stop{font-size:12px}.stop span{padding-right:3px}
+.layout,.guide{display:block}section+section,aside{border-top:1px dashed #b8c9bb;border-left:0}section,aside{padding:18px}.guide article{padding-bottom:4px}}
+
+/* Chaque arrêt présente une position du véhicule et, séparément, son rôle pour le colis. */
+[hidden]{display:none!important}
+header{padding:12px 0}
+h1{font-size:clamp(31px,3.5vw,49px);margin:16px 0}
+nav{margin-bottom:14px}
+.hero{padding:18px 25px}
+.hero h2{font-size:clamp(23px,2.8vw,33px);margin:3px 0}
+#driver{font-size:14px;color:var(--mint)}
+#driver strong{color:var(--gold)}
+.track{margin:19px 0 7px}
+.stop span{padding-top:26px}
+.stop small{display:block;font:500 12px/1.5 var(--mono);margin-top:4px;color:#c6dfcc}
+.stop.current small,.stop.selected small{color:var(--gold)}
+.stop.selected:after{border-color:var(--gold)}
+.stop.segment:before{background:var(--gold)}
+.hero p{margin-top:10px;color:#fff}
+section,aside{padding:21px}
+select{padding:8px 7px;margin:4px 0 11px;min-height:42px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair label{min-width:0}
+#controls{display:grid;gap:7px}
+#controls button{width:100%}
+button:disabled{opacity:.55;cursor:not-allowed}
+#manifest{margin:10px 0}
+#manifest div{border-left:3px solid var(--teal);padding:4px 10px;margin-top:7px;background:#eef5ee;font-size:13px;overflow-wrap:anywhere}
+#manifest b{display:block;font:600 12px var(--mono);margin-bottom:4px}
+#manifest div.waiting{border-color:#c87912;background:#fff4dd}
+#history{max-height:214px;overflow-y:auto}
+details{margin:10px 0}
+summary{cursor:pointer;font-size:14px;color:var(--teal);font-weight:700}
+#hint{margin:7px 0}
+#availability{font-weight:700;color:var(--teal);font-size:14px}
+#availability.full{color:#923a00}
+#support{font-size:14px}
+#reset{min-height:36px;font-size:13px}
+#selectedTrip{font-weight:700;color:var(--gold)}
+@media(max-width:700px){
+.layout{display:block}section+section,aside{border-top:1px dashed #b8c9bb;border-left:0}
+.hero{padding:16px}
+.track{display:grid;gap:0;grid-template-columns:1fr}
+.stop{padding:0 0 12px 26px}
+.stop:last-child{padding-bottom:0}
+.stop:before{width:2px;height:100%;top:7px;left:7px;background:#81a8a0}
+.stop:after{left:0;width:10px;height:10px}
+.stop span{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;gap:10px;padding:0}
+.stop small{margin:0;text-align:right}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<main>
+
+<header><div class="brand"><svg viewBox="0 0 36 36" fill="none" stroke="#00695e" stroke-linejoin="round" stroke-width="2.8" aria-hidden="true"><path d="M18 2 33 10 33 26 18 34 3 26 3 10Z M3 10 18 18 33 10 M18 18V34"/><path d="m11 6 15 8v8" stroke="#e28b11"/></svg>ProColis</div><span class="kicker stamp">Simulation · Sénégal</span></header>
+
+<h1>Mon colis, <i>directement au chauffeur.</i></h1>
+<nav aria-label="Choisir une simulation de transport" id="tabs"></nav>
+<div class="hero">
+ <div class="between">
+  <div><div id="direction" class="kicker"></div><h2 id="title"></h2></div>
+  <div id="driver"></div>
+ </div>
+ <ol class="track" id="track" aria-label="Itinéraire du véhicule"></ol>
+ <p id="status" aria-live="polite"></p>
+</div>
+<div class="layout">
+<section><div class="kicker">01 / Expéditeur</div><h3 id="offer"></h3>
+<div id="options">
+ <div class="pair">
+  <label>Je remets à<select id="from"></select></label>
+  <label>Retrait à<select id="to"></select></label>
+ </div>
+ <label for="service">Qui remet le colis au chauffeur ?</label>
+ <select id="service">
+  <option value="direct">Moi, à l’arrêt</option>
+  <option value="moto">Un coursier à moto</option>
+  <option value="relay">Un relais partenaire, sur demande</option>
+ </select>
+ <div class="pair">
+  <label>À l’arrivée<select id="last"><option value="person">Destinataire</option><option value="moto">Coursier moto</option></select></label>
+  <label>Poids<select id="weight"></select></label>
+ </div>
+ <p id="availability"></p>
+</div>
+<p id="promise"></p>
+<div id="money">
+<label for="payment">Paiement unique</label><select id="payment"><option>PayDunya</option><option>Espèces à la remise finale</option></select>
+<div class="between"><span class="total" id="total"></span><span class="cost">Tarif fictif</span></div>
+<details><summary>Voir la répartition</summary><dl id="breakdown"></dl></details>
+</div>
+<p id="hint" class="cost"></p>
+</section>
+<section><div class="kicker" id="stage">02 / Opérations</div><h3 id="actor"></h3><p id="instructions"></p>
+<div class="step" id="custody"><small id="custodyLabel">Colis détenu par</small><b id="holder"></b></div>
+<div id="controls"></div>
+</section>
+<aside>
+<div class="kicker">03 / Suivi du voyage</div>
+<h3 id="load"></h3><div id="manifest"></div>
+<p id="support"></p>
+<details open><summary>Journal des opérations</summary><ol id="history" aria-live="polite"></ol></details>
+<button id="reset" class="minor">Recommencer le voyage</button>
+</aside>
+</div>
+<div class="guide">
+<article><h3 id="join"></h3><p id="how"></p></article>
+<article><h3>Conditions de prise en charge</h3><p id="rule"></p></article>
+</div>
+<footer>Simulation locale · Trajets, arrêts, conducteurs et tarifs fictifs · Aucun paiement ni SMS réel</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const money = n => n.toLocaleString('fr-FR')+' FCFA'
+const modes = [
+ {name:'Car horaire',kind:'Car régional · Voyage en cours',route:['Dakar','Diamniadio','Thiès','Kaolack','Tambacounda'],
+  driver:'Moussa',vehicle:'Car 07',rate:750,capacity:8,start:1,
+  how:'Un même chauffeur peut prendre des colis à Diamniadio, à Thiès puis à Kaolack. Le client choisit deux arrêts du voyage réel. Seules les étapes encore à venir peuvent être réservées.'},
+ {name:'Taxi-brousse',kind:'Sept-places · Départ au remplissage',route:['Thiès','Pire','Mékhé','Kébémer','Louga'],
+  driver:'Adama',vehicle:'Taxi 12',rate:450,capacity:5,start:0,
+  how:'Avant le départ, le chauffeur indique son prochain trajet et sa capacité. Le client peut lui confier le colis sur place ou convenir d’un arrêt intermédiaire. Le départ dépend du remplissage.'},
+ {name:'Tata et DDD',kind:'Navette urbaine · Rotation en cours',route:['Pikine','Patte d’Oie','Grand Yoff','Liberté 6','Mermoz'],
+  driver:'Fatou',vehicle:'Bus 31',rate:200,capacity:4,start:1,
+  how:'Le client repère la navette et son sens de circulation. Pour un arrêt court, le receveur habilité peut traiter la demande à bord. La remise au chauffeur a lieu à l’arrêt convenu, selon les règles de la compagnie.'},
+ {name:'Tiak-tiak',kind:'Course locale',route:['Ouakam','Mermoz'],driver:'Ibrahima',vehicle:'Moto 02',rate:1400,capacity:5,start:0,moto:true,
+  how:'Le coursier accepte la course de proximité et récupère le colis chez le client. Il peut aussi intervenir en complément d’un car pour le premier ou le dernier kilomètre.'},
+ {name:'GP international',kind:'Voyage international · Étude du dossier',route:['Paris','Dakar'],driver:'Awa',vehicle:'GP 05',start:0,gp:true,
+  how:'Le GP renseigne le voyage et sa capacité. L’expéditeur indique le contenu, la valeur et les justificatifs. La simulation s’arrête avant la prise en charge internationale.'}
+]
+let m, here, parcels, draft, phase, active, log, delayed
+const end = () => m.route.length-1
+const town = i => m.route[i]
+const kg = n => n+' kg'
+const holderName = () => m.driver+' · '+m.vehicle
+const line = p => town(p.from)+' → '+town(p.to)
+const entry = text => log.unshift(text)
+const eventFor = (p,text) => entry(p.id+' · '+text)
+const cash = p => p.payment===1
+const weightAt = i => parcels.filter(p=>['reserved','aboard'].includes(p.state) && p.from<=i && p.to>i).reduce((n,p)=>n+p.weight,0)
+// La capacité d’une demande est bornée par le tronçon le plus chargé.
+// Une réservation mobilise les kilos, sans transférer la garde du colis.
+function remaining(p){
+ let left=m.capacity
+ for(let i=p.from;i<p.to;i++) left=Math.min(left,m.capacity-weightAt(i))
+ return left
+}
+function fillOptions(id,items,value){
+ $(id).replaceChildren(...items.map(([key,text])=>new Option(text,String(key))))
+ $(id).value=String(value)
+}
+function fresh(){
+ active=null
+ phase=here===end()?'done':'draft'
+ draft={from:here,to:end(),weight:2,service:'direct',last:'person',payment:0,state:'draft',holder:'Expéditeur'}
+}
+function start(i){
+ m=modes[i];here=m.start;parcels=[];delayed=false
+ log=[m.start?'Arrêt à '+town(here)+' · Départ de '+town(0)+' effectué':m.kind]
+ Array.from($('tabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ fresh()
+ if(m.gp)phase='gp'
+ render()
+}
+function request(walkUp){
+ if(phase!=='draft'||draft.weight>remaining(draft))return
+ if(walkUp && (draft.from!==here || draft.service!=='direct'))return
+ draft.id='PC-'+String(parcels.length+1).padStart(2,'0')
+ draft.state='offer';draft.walkUp=walkUp
+ parcels.push(draft)
+ active=draft
+ phase='offer'
+ eventFor(active,(walkUp?'Demande sur place':'Proposition envoyée')+' · '+line(active))
+ render()
+}
+function accept(){
+ if(active.weight>remaining(active))return
+ active.state='reserved'
+ eventFor(active,'Accepté par '+m.driver+' · '+kg(active.weight)+' réservés')
+ if(active.from===here)phase='pickup'
+ else phase='waiting'
+ render()
+}
+// À chaque arrêt, terminer les remises prévues avant les collectes.
+// Une personne absente à l’arrivée laisse le colis sous la garde du chauffeur.
+function processStop(){
+ const drop=parcels.find(p=>p.state==='aboard'&&p.to===here)
+ const pick=parcels.find(p=>p.state==='reserved'&&p.from===here)
+ active=drop||pick
+ if(drop)phase='drop'
+ else if(pick)phase='pickup'
+ else {
+  // Sans remise à cet arrêt, montrer le prochain colis attendu et laisser
+  // le conducteur poursuivre sa route sans créer un nouvel envoi.
+  const pending=parcels.filter(p=>p.state==='reserved'||p.state==='aboard')
+  const nextStop=p=>p.state==='reserved'?p.from:p.to
+  if(pending.length){
+   phase='idle'
+   active=pending.sort((a,b)=>nextStop(a)-nextStop(b))[0]
+  }else fresh()
+ }
+ render()
+}
+function advance(){
+ if(here>=end()||delayed||!['draft','waiting','loaded','idle'].includes(phase))return
+ here++
+ entry('Véhicule à l’arrêt · '+town(here))
+ processStop()
+}
+function release(note){
+ active.state='released'
+ eventFor(active,note+' · Aucun encaissement')
+ processStop()
+}
+function board(){
+ if(here!==active.from||active.state!=='reserved')return
+ active.state='aboard'
+ active.holder=holderName()
+ eventFor(active,'Remis à '+m.driver+' à '+town(here)+' · QR ou PIN confirmé')
+ // Traiter tous les rendez-vous du même arrêt avant de proposer le départ.
+ if(parcels.some(p=>p.state==='reserved'&&p.from===here))return processStop()
+ phase='loaded'
+ render()
+}
+function delivered(){
+ active.state='delivered'; active.holder='Destinataire'
+ eventFor(active,'Réception finale confirmée par code')
+ phase='payment'
+ render()
+}
+function settle(){
+ active.state='paid'
+ eventFor(active,cash(active)?'Espèces validées':'PayDunya confirmé')
+ processStop()
+}
+function action(label,fn,enabled=true){
+ const b=document.createElement('button')
+ b.type='button';b.textContent=label;b.disabled=!enabled
+ if(!$('controls').children.length)b.className='action'
+ b.onclick=fn
+ $('controls').append(b)
+}
+function explain(title,body){
+ $('actor').textContent=title
+ $('instructions').textContent=body
+}
+function showControls(p){
+ $('controls').replaceChildren()
+ const ride=()=>action('Simuler l’arrêt à '+town(here+1)+' →',advance)
+ const another=()=>action('Ajouter un autre colis',()=>{fresh();render()})
+ const incident=(note)=>{delayed=true;entry(note+' · '+town(here));render()}
+ if(delayed){
+  explain('Support de la zone','Le véhicule est toujours à '+town(here)+'. Vérifier le détenteur du colis et obtenir l’accord des personnes concernées avant de reprendre.')
+  action('Simuler la résolution et reprendre',()=>{delayed=false;entry('Incident résolu à '+town(here));render()})
+  return
+ }
+ switch(phase){
+  case 'draft': {
+   const present=p.from===here
+   const available=remaining(p)>=p.weight
+   const waiting=parcels.filter(x=>x.state==='reserved'||x.state==='aboard')
+   explain(m.moto?'Coursier à proximité':m.driver+' · '+m.vehicle,
+    m.moto?'Transmettre les deux adresses, le poids et le prix au coursier.':
+    present?'Le véhicule est à l’arrêt à '+town(here)+'. Vous pouvez faire la demande ici ou laisser le chauffeur enregistrer votre colis sur place.':
+    'Demandez un rendez-vous à '+town(p.from)+'. Le chauffeur confirme à l’arrêt. Vous serez prévenu avant son passage.')
+   action(m.moto?'Proposer au coursier':present?'Proposer au chauffeur':'Faire signe à '+town(p.from),()=>request(false),available)
+   if(!m.moto&&present&&p.service==='direct')action('Enregistrer sur place sans réservation',()=>request(true),available)
+   if(!m.moto&&here<end())ride()
+   if(waiting.length)$('hint').textContent='Ce nouveau colis reste un brouillon jusqu’à l’envoi de la demande.'
+   break
+  }
+  case 'offer':
+   explain(p.walkUp?'Saisie par '+m.driver:'Décision de '+m.driver, line(p)+' · '+kg(p.weight)+'. '+(p.walkUp?'Le chauffeur saisit les deux numéros de téléphone avec l’accord du client. Un reçu avec le numéro de suivi est prévu par SMS.':'À l’arrêt, le chauffeur vérifie le trajet, la place et le tarif. Un accord réserve la place. La remise physique vient ensuite.'))
+   action('Accepter le colis',accept,p.weight<=remaining(p))
+   action('Refuser la demande',()=>release('Demande refusée'))
+   break
+  case 'idle':
+   explain('Arrêt à '+town(here),p.state==='reserved'?'Le prochain expéditeur vous attend à '+town(p.from)+'. Vous pouvez prendre un autre colis ici.':'Prochaine remise à '+town(p.to)+'. Le chauffeur peut aussi prendre un nouveau colis ici.')
+   ride();another()
+   break
+  case 'waiting':
+   explain('Rendez-vous confirmé','Présentez-vous au point convenu à '+town(p.from)+'. Le véhicule doit y être immobilisé pour enregistrer la remise.')
+   ride();another()
+   action('Annuler le rendez-vous',()=>release('Rendez-vous annulé'))
+   break
+  case 'pickup': {
+   const direct=p.service==='direct'
+   const via=p.service==='moto'?'Coursier de collecte':'Relais choisi par le client'
+   if(!direct&&p.holder==='Expéditeur'){
+    explain(via,'Confirmer par code la remise à l’intermédiaire choisi. Le chauffeur attend au point convenu à '+town(here)+'.')
+    action('Confirmer la remise à l’intermédiaire',()=>{p.holder=via;eventFor(p,'Colis confié au '+via.toLowerCase());render()})
+   }else{
+    explain('Remise à '+m.driver,'À '+town(here)+', vérifiez le véhicule '+m.vehicle+' et le nom du chauffeur. Une fois le colis en main, le chauffeur scanne le QR ou saisit le PIN de collecte.')
+    action('Simuler la remise par QR ou PIN',board)
+   }
+   if(p.holder==='Expéditeur')action('Rendez-vous manqué',()=>release('Collecte manquée à '+town(here)+' · Place libérée'))
+   break
+  }
+  case 'loaded':
+   explain('Colis à bord',m.moto?'Le coursier peut rejoindre le destinataire.':'Le colis reste avec '+m.driver+' jusqu’à '+town(p.to)+'. D’autres clients peuvent proposer leurs colis avant le prochain départ.')
+   if(m.moto)action('Simuler l’arrivée à '+town(end()),advance)
+   else{ride();another()}
+   break
+  case 'drop':
+   if(p.last==='moto'){
+    explain('Transfert au coursier','Le chauffeur remet le colis au livreur identifié à '+town(here)+'. Les deux confirment le transfert par QR ou PIN.')
+    action('Confirmer le transfert',()=>{p.state='last';p.holder='Coursier de livraison';eventFor(p,'Remis au coursier local');phase='door';render()})
+   }else{
+    explain('Remise au destinataire','À '+town(here)+', le destinataire retrouve '+m.driver+' et présente son code de réception. Le chauffeur lui donne le colis en main propre.')
+    action('Confirmer la réception par code',delivered)
+   }
+   action('Personne absente à l’arrivée',()=>incident('Remise impossible'))
+   break
+  case 'door':
+   explain('Livraison à domicile','Le coursier local vérifie le code du destinataire à son adresse.')
+   action('Confirmer la réception par code',delivered)
+   action('Destinataire absent',()=>incident('Destinataire absent'))
+   break
+  case 'payment':
+   explain(cash(p)?'Encaissement en espèces':'Règlement PayDunya',cash(p)?'Seul le dernier intervenant déclare les espèces reçues. Le support vérifie ensuite le montant.':'Le client règle une seule fois le prix du colis. Vous pouvez encore changer le mode de paiement.')
+   action(cash(p)?'Déclarer les espèces':'Simuler la confirmation PayDunya',()=>{
+    if(!cash(p))return settle()
+    phase='review';eventFor(p,'Espèces déclarées');render()
+   })
+   break
+  case 'review':
+   explain('Support général','Vérifier le montant déclaré. La part due à la plateforme sera réglée via PayDunya.')
+   action('Valider les espèces',settle)
+   break
+  case 'done':
+   explain('Fin du voyage','Le véhicule a atteint son terminus. Les remises et règlements figurent dans le journal.')
+   break
+  case 'gp':
+   explain('GP vérifié','Le voyageur déclare sa date, sa capacité et les conditions de remise.')
+   action('Publier le voyage',()=>{entry('Voyage publié');phase='documents';render()})
+   break
+  case 'documents':
+   explain('Expéditeur','Décrire le contenu et la valeur et fournir les justificatifs nécessaires.')
+   action('Soumettre le dossier',()=>{entry('Dossier en examen');phase='exam';render()})
+   break
+  case 'exam':
+   explain('Dossier en examen','Aucune remise au GP avant la fin des vérifications.')
+   break
+ }
+ if(['idle','waiting','pickup','loaded','drop','door'].includes(phase))action('Signaler un retard',()=>incident('Retard signalé'))
+}
+function renderTrip(p){
+ $('title').textContent=town(0)+' → '+town(end())
+ $('direction').textContent=m.kind
+ $('driver').textContent=holderName()+' · '+(m.gp?'Dossier à vérifier':phase==='done'?'Terminus atteint':'À l’arrêt à '+town(here))
+ $('track').replaceChildren(...m.route.map((name,i)=>{
+  const li=document.createElement('li'), label=document.createElement('span'), note=document.createElement('small')
+  const selected=phase!=='done' && !m.gp
+  const take=selected&&i===p.from, give=selected&&i===p.to
+  li.className='stop'+(i===here?' current':i<here?' done':'')+(take||give?' selected':'')+(selected&&i>=p.from&&i<p.to?' segment':'')
+  if(i===here&&!m.gp)li.setAttribute('aria-current','step')
+  note.textContent=m.gp?(i===0?'Départ':'Arrivée'):
+   i<here?'Passé':phase==='done'?'Terminus':take?(i===here?'Ici · Collecte':'Collecte'):give?'Retrait':i===here?'Véhicule ici':'À venir'
+  label.append(name,note);li.append(label);return li
+ }))
+ $('status').textContent=delayed?'Incident ouvert · Remises suspendues':phase==='done'?'Trajet terminé':m.gp?log[0]:
+   (p.id||'Nouvelle demande')+'  /  '+line(p)+'  ·  '+kg(p.weight)+'  ·  '+(phase==='draft'?'En préparation':phase==='pickup'?'Remise au chauffeur attendue':phase==='drop'?'Remise à l’arrivée attendue':phase==='idle'?(p.state==='reserved'?'Collecte à venir':'À bord'):log[0].startsWith(p.id+' · ')?log[0].slice(p.id.length+3):log[0])
+}
+function showClient(p){
+ const editable=phase==='draft'
+ const finished=phase==='done'
+ $('options').hidden=!!(m.gp||m.moto||finished)
+ $('money').hidden=!!(m.gp||finished)
+ $('offer').textContent=m.gp?'Voyage GP':finished?'Voyage terminé':m.moto?'Livraison en tiak-tiak':line(p)
+ $('hint').textContent=m.gp?'Aucun paiement pendant l’étude.':phase==='review'?'Paiement en cours de validation.':''
+ $('promise').textContent=m.gp?'La publication du voyage ne vaut pas acceptation du colis.':
+  finished?'Les colis restent consultables dans le journal de cette simulation.':m.moto?'Le coursier vous retrouve à votre adresse.':''
+ if(finished||m.gp)return
+ if(!m.moto){
+  const stops=m.route.map((s,i)=>[i,s])
+  // Le départ sélectionné ne peut jamais précéder la position courante du véhicule.
+  // Dans la fiche verrouillée, conserver le point de départ réel même après passage.
+  fillOptions('from',stops.slice(editable?here:p.from,end()),p.from)
+  fillOptions('to',stops.slice(p.from+1),p.to)
+  fillOptions('weight',[1,2,3,4,5,6,7,8].map(k=>[k,kg(k)]),p.weight)
+  $('last').value=p.last
+  $('service').value=p.service
+  for(const field of $('options').querySelectorAll('select'))field.disabled=!editable||delayed
+  const left=remaining(p), check=editable||phase==='offer'
+  $('availability').classList.toggle('full',check&&left<p.weight)
+  $('availability').textContent=check?(left<p.weight?'Place insuffisante · ':'')+kg(left)+' disponibles sur ce tronçon':
+   p.state==='reserved'?'Place réservée · Colis à remettre':p.state==='aboard'?'Prise en charge confirmée':'Remise au point prévu effectuée'
+ }
+ $('payment').selectedIndex=p.payment
+ $('payment').disabled=lockedPayment()
+ const fees=[[m.vehicle, m.rate*(p.to-p.from)+Math.max(0,p.weight-2)*100],['Service ProColis',200]]
+ if(p.service!=='direct')fees.push(p.service==='moto'?['Collecte moto',800]:['Dépôt au relais',300])
+ if(p.last==='moto')fees.push(['Livraison à moto',700])
+ $('total').textContent=money(fees.reduce((sum,[,n])=>sum+n,0))
+ $('breakdown').replaceChildren(...fees.map(([name,price])=>{
+  const row=document.createElement('div'),key=document.createElement('dt'),val=document.createElement('dd')
+  key.textContent=name;val.textContent=money(price);row.append(key,val);return row
+ }))
+}
+function showManifest(){
+ const carried=parcels.filter(p=>p.state==='aboard')
+ const bookings=parcels.filter(p=>p.state==='reserved')
+ $('load').textContent=m.gp?'Vérifications':carried.length+' à bord · '+kg(carried.reduce((n,p)=>n+p.weight,0))+' / '+kg(m.capacity)
+ $('manifest').replaceChildren(...[...carried,...bookings].map(p=>{
+  const row=document.createElement('div'),id=document.createElement('b')
+  if(p.state==='reserved')row.className='waiting'
+  id.textContent=p.id+' · '+kg(p.weight)+(p.state==='reserved'?' · Réservé':' · À bord')
+  row.append(id,line(p));return row
+ }))
+ $('support').textContent=delayed?'La garde du colis reste inchangée.':m.gp?'Le dossier est vérifié avant toute acceptation.':
+  phase==='done'?'Colis réglés sur ce voyage · '+parcels.filter(p=>p.state==='paid').length:
+  m.moto?'Le code de livraison est différent du code de collecte.':'Les places se libèrent à la remise. Chaque colis a son propre code de suivi.'
+ $('history').replaceChildren(...log.map((note,i)=>{
+  const li=document.createElement('li'),seq=document.createElement('span')
+  seq.textContent=String(log.length-i).padStart(2,'0')
+  li.append(seq,note);return li
+ }))
+ $('history').scrollTop=0
+}
+function render(){
+ const p=active||draft
+ renderTrip(p);showClient(p);showManifest()
+ $('custody').classList.toggle('alert',delayed)
+ $('custody').hidden=phase==='done'
+ $('holder').textContent=p.holder
+ $('stage').textContent='02 / '+(delayed?'Incident':p.id||'Prise en charge')
+ $('join').textContent=m.name
+ $('how').textContent=m.how
+ $('rule').textContent=m.gp?'Vérifier les formalités douanières, les règles du transporteur et l’assurance. Refuser les contenus inconnus.':
+ m.moto?'Le livreur choisit son rayon d’intervention. Le client peut aussi demander une moto pour rejoindre un arrêt ou terminer une livraison.':
+ 'Seuls les points de rencontre autorisés et encore accessibles sont proposés. Le chauffeur utilise le téléphone à l’arrêt. La remise directe se fait par QR ou PIN. Un relais intervient uniquement si le client le choisit.'
+ showControls(p)
+}
+modes.forEach((m,i)=>{
+ const b=document.createElement('button')
+ b.textContent=m.name;b.onclick=()=>start(i);$('tabs').append(b)
+})
+for(const key of ['from','to','weight','service','last']){
+ $(key).onchange=()=>{
+  if(phase!=='draft')return
+  draft[key]=['from','to','weight'].includes(key)?Number($(key).value):$(key).value
+  if(draft.to<=draft.from)draft.to=draft.from+1
+  render()
+ }
+}
+$('payment').onchange=()=>{
+ const p=active||draft
+ if(!lockedPayment())p.payment=$('payment').selectedIndex
+ render()
+}
+function lockedPayment(){return delayed||phase==='review'}
+$('reset').onclick=()=>start(modes.indexOf(m))
+start(0)
+</script>
+</body>
+</html>

@@ -1,4 +1,7 @@
-import { StatusBadge } from '@/ds'
+import { useState } from 'react'
+import { DeclareCashDialog } from './DeclareCashDialog'
+import { needsCashDeclaration } from './cashDeclaration'
+import { Button, StatusBadge } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
 import { useDriverParcels } from './hooks'
@@ -6,6 +9,7 @@ import { formatDate, formatFcfa, toStatusKey } from '@/lib/format'
 
 export function HistoriqueScreen() {
   const query = useDriverParcels()
+  const [cashId, setCashId] = useState<string | null>(null)
   const history = (query.data?.parcels ?? []).filter((p) => p.status === 'delivered' || p.status === 'cancelled')
 
   return (
@@ -30,7 +34,7 @@ export function HistoriqueScreen() {
           onRetry={() => query.refetch()}
         >
           {history.map((p) => (
-            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', borderBottom: '1px solid var(--slate-100)' }}>
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14, padding: '14px 18px', borderBottom: '1px solid var(--slate-100)' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14.5, color: 'var(--text-strong)' }}>
                   {p.departureCity ?? p.departureZoneName ?? '—'}
@@ -42,11 +46,16 @@ export function HistoriqueScreen() {
                 </div>
               </div>
               <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: 14, color: 'var(--teal-600)' }}>{p.price != null ? formatFcfa(p.price) : '—'}</span>
+              {needsCashDeclaration(p) && (
+                <Button size="sm" onClick={() => setCashId(p.id)}>Déclarer les espèces</Button>
+              )}
               <StatusBadge status={toStatusKey(p.status)} size="sm" />
             </div>
           ))}
         </QueryState>
       </Panel>
+      {cashId && <DeclareCashDialog parcel={history.find(p => p.id === cashId) ?? null}
+        onClose={() => setCashId(null)} onDeclared={() => { setCashId(null); void query.refetch() }} />}
     </div>
   )
 }

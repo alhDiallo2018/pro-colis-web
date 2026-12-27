@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { usePagedSearch, usePageState } from '@/lib/pageState'
 import type { ChangeEvent } from 'react'
 import { Badge, Icon, Input, Select } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -197,22 +198,10 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
  */
 export function AuditLogsScreen() {
   const isMobile = useIsMobile()
-  const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
-  const [actorRole, setActorRole] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [page, setPage] = useState(1)
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchInput.trim()), 400)
-    return () => clearTimeout(timer)
-  }, [searchInput])
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, actorRole, from, to])
-
+  const { search: searchInput, setSearch: setSearchInput, term: search, page, setPage } = usePagedSearch(400)
+  const [actorRole, setActorRole] = usePageState('actorRole', '')
+  const [from, setFrom] = usePageState('from', '')
+  const [to, setTo] = usePageState('to', '')
   const query = useAuditLogs({
     page,
     limit: PAGE_SIZE,
@@ -240,7 +229,7 @@ export function AuditLogsScreen() {
             />
             <Select
               value={actorRole}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) => setActorRole(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => { setActorRole(e.target.value); setPage(1) }}
               options={ROLE_OPTIONS}
             />
           </div>
@@ -249,13 +238,13 @@ export function AuditLogsScreen() {
               type="date"
               label="Du"
               value={from}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setFrom(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => { setFrom(e.target.value); setPage(1) }}
             />
             <Input
               type="date"
               label="Au"
               value={to}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setTo(e.target.value)}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => { setTo(e.target.value); setPage(1) }}
             />
           </div>
         </div>

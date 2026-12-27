@@ -1,3 +1,4 @@
+import { usePagedSearch, usePageState } from '@/lib/pageState'
 import { useRef, useState } from 'react'
 import { Button, Dialog, Input, Select, Textarea, SegmentedControl } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -44,9 +45,8 @@ const EMPTY_FORM: ExpensePayload = {
 
 export function ExpensesPage() {
   const isMobile = useIsMobile()
-  const [status, setStatus] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [status, setStatus] = usePageState('status', '')
+  const { search, setSearch, term, page, setPage } = usePagedSearch()
   const limit = 20
   // Liste pilotee par l'admin via /admin/reference/expense-categories.
   const categoriesQ = useReferenceData('expense-categories')
@@ -55,7 +55,7 @@ export function ExpensesPage() {
       ? categoriesQ.data.map((item) => item.label)
       : CATEGORIES_FALLBACK
 
-  const params = { page, limit, ...(status ? { status } : {}), ...(search ? { search } : {}) }
+  const params = { page, limit, ...(status ? { status } : {}), ...(term ? { search: term } : {}) }
   const expenses = useExpenses(params)
   const create = useCreateExpense()
   const update = useUpdateExpense()
@@ -157,7 +157,7 @@ export function ExpensesPage() {
             icon="search"
             placeholder="Rechercher (référence, libellé…)"
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 240, flex: 1 }}
           />
         </div>

@@ -122,7 +122,7 @@ export function NotificationsScreen() {
       if (selectedId === id) {
         const next = new URLSearchParams(searchParams)
         next.delete('notification')
-        setSearchParams(next, { replace: true })
+        setSearchParams(next, { replace: true, preventScrollReset: true })
       }
       qc.invalidateQueries({ queryKey: ['notifications'] })
     },
@@ -133,7 +133,7 @@ export function NotificationsScreen() {
     onSuccess: () => {
       const next = new URLSearchParams(searchParams)
       next.delete('notification')
-      setSearchParams(next, { replace: true })
+      setSearchParams(next, { replace: true, preventScrollReset: true })
       setConfirmClear(false)
       qc.invalidateQueries({ queryKey: ['notifications'] })
     },
@@ -145,7 +145,7 @@ export function NotificationsScreen() {
     const next = new URLSearchParams(searchParams)
     if (selectedId === notification.id) next.delete('notification')
     else next.set('notification', notification.id)
-    setSearchParams(next, { replace: true })
+    setSearchParams(next, { replace: true, preventScrollReset: true })
     if (!notification.isRead) markReadMutation.mutate(notification.id)
   }
 

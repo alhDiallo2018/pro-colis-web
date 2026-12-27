@@ -1,3 +1,4 @@
+import { usePagedSearch, usePageState } from '@/lib/pageState'
 import { useState } from 'react'
 import { Button, Checkbox, Dialog, Input, Select, Textarea, SegmentedControl } from '@/ds'
 import { Panel } from '@/components/Panel'
@@ -56,18 +57,17 @@ export function AssistancesPage() {
   // admin (et au rôle `support` historique), comme côté API.
   const canDelete = role === 'super_admin' || role === 'support'
 
-  const [status, setStatus] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [status, setStatus] = usePageState('status', '')
+  const { search, setSearch, term, page, setPage } = usePagedSearch()
   // Un agent support arrive sur ses propres assistances ; il peut élargir.
-  const [onlyMine, setOnlyMine] = useState(isSupport)
+  const [onlyMine, setOnlyMine] = usePageState('onlyMine', isSupport)
   const limit = 20
 
   const params = {
     page,
     limit,
     ...(status ? { status } : {}),
-    ...(search ? { search } : {}),
+    ...(term ? { search: term } : {}),
     ...(onlyMine ? { mine: 1 } : {}),
   }
   const assistances = useAssistances(params)
@@ -194,7 +194,7 @@ export function AssistancesPage() {
             icon="search"
             placeholder="Rechercher (code, motif, utilisateur…)"
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            onChange={(e) => setSearch(e.target.value)}
             style={{ minWidth: 240, flex: 1 }}
           />
           <Checkbox

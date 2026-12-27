@@ -26,7 +26,9 @@ export function RegisterPage() {
   const location = useLocation()
   const [googleActive, setGoogleActive] = useState(false)
   const registerMut = useRegister()
-  const [role, setRole] = useState<Role>('client')
+  const [role, setRole] = useState<Role>(() =>
+    new URLSearchParams(location.search).get('role') === 'driver' ? 'driver' : 'client',
+  )
   const [fullName, setFullName] = useState('')
   const [city, setCity] = useState('')
   const [email, setEmail] = useState('')

@@ -1,8 +1,10 @@
+import { RouteFailure } from './RouteFailure'
+import { PageStateProvider } from './PageStateProvider'
 import { ClientLayout, ProfessionalOnly } from './ClientLayout'
 import { BusinessScreen, BatchScreen, BusinessReviewScreen } from './screens'
 import { QualityScreen, WorkspaceScreen, OfflineHistory, LiveJourneys, ClientDebtsScreen, ClientWalletScreen, ClientApiKeysScreen, SettingsScreen, DriverDebtsScreen, LoginPage, RegisterPage, ForgotPinPage, LandingPage, InstallPage, AProposPage, ContactPage, MentionsLegalesPage, ConfidentialitePage, CGUPage, ConditionsTransportPage, PaiementPage, RemboursementPage, ReclamationsPage, ColisInterditsPage, HelpScreen, PaymentStatusPage, ClientDashboard, MesColisScreen, ParcelDetailScreen, NewParcelScreen, OffresRecuesScreen, ClientAnnoncesScreen, AnnonceDetailScreen, DriverProfileScreen, SuiviScreen, ProfilScreen, TripDetailScreen, ConfirmDeliveryScreen, AiAssistantScreen, DriverDashboard, LibreServiceScreen, MissionsScreen, HandoverConfirmScreen, RevenusScreen, HistoriqueScreen, MonGarageScreen, DriverProfilScreen, DriverParametresScreen, DriverPointsScreen, MesAnnoncesScreen, VehicleDocumentsScreen, ItineraireScreen, AdvertisementManifestScreen, AdvertisementReachedStopsScreen, OperationsHubPage, ShuttleOverviewPage, ShuttleLinesPage, ShuttleVehiclesPage, ShuttleSchedulesPage, ShuttleLivePage, MessagesScreen, AdminSupportScreen, SupportDashboard, SupportConversationsScreen, ModerationScreen, StaffProfilScreen, LogsScreen, AuditLogsScreen, IncidentsScreen, TicketsScreen, LeadsScreen, CoverageScreen, SupportStatsScreen, SuperAdminDashboard, ColisPage, ChauffeursPage, UtilisateursPage, ZonesPage, StatistiquesPage, RapportsPage, SystemePage, ConfigConsommationPage, FinanceDashboardPage, WalletsPage, PaymentsPage, CashDeclarationsPage, PaymentNotificationsPage, ReputationDashboardPage, ScoresPage, ClassementPage, DriverDetailPage, BrevoConfigScreen, PaydunyaConfigScreen, SystemConfigPage, BroadcastsPage, WalletDetailPage, ScoreDetailPage, WithdrawalsPage, AssistancesPage, ExpensesPage, IdentityVerificationsPage, NotificationsScreen, GarageDashboard, GarageColisPage, GarageChauffeursPage, GarageAssignationsPage, GarageRapportsPage, GarageParcelDetailPage, PilotMetricsPage, RefVehicleTypesPage, RefDocumentTypesPage, RefExpenseCategoriesPage, RefParcelCategoriesPage, RefPaymentMethodsPage, RefDriverStatusesPage, RefIncidentSeveritiesPage } from './screens';
 import { GoogleReturnPage } from '@/features/auth/GoogleReturnPage';
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, type Location, type RouteObject } from "react-router-dom";
 import { RequireAuth, RequireRole } from "./guards";
 import { DashboardLayout, type NavSection } from "@/layouts/DashboardLayout";
 import { NavButton, NotifButton, TrackParcelButton } from "@/components/actions";
@@ -80,6 +82,7 @@ const GARAGE_NAV: NavSection[] = [
       { label: "Tableau de bord", icon: "dashboard", to: "/garage", end: true },
       { label: "Colis", icon: "package_2", to: "/garage/colis" },
       { label: "Chauffeurs", icon: "local_shipping", to: "/garage/chauffeurs" },
+      { label: "Documents chauffeurs", icon: "fact_check", to: "/garage/verifications" },
       {
         label: "Envoyer un message",
         icon: "mail",
@@ -105,6 +108,7 @@ const SUPER_NAV: NavSection[] = [
       { label: "Colis", icon: "package_2", to: "/admin/colis" },
       { label: "Chauffeurs", icon: "local_shipping", to: "/admin/chauffeurs" },
       { label: "Utilisateurs", icon: "group", to: "/admin/users" },
+      { label: "Clés API partenaires", icon: "vpn_key", to: "/admin/api-keys" },
       { label: "Comptes professionnels", icon: "business", to: "/admin/professionnels" },
       { label: "Métriques pilote", icon: "monitoring", to: "/admin/pilot-metrics" },
       {
@@ -256,7 +260,7 @@ const SUPER_NAV: NavSection[] = [
   },
 ];
 
-export const router = createBrowserRouter([
+const pages: RouteObject[] = [
   { path: "/installer", element: <InstallPage /> },
   { path: "/app", element: <RoleHomeRedirect /> },
   { path: "/google-return", element: <GoogleReturnPage /> },
@@ -422,6 +426,7 @@ export const router = createBrowserRouter([
       { path: "colis", element: <GarageColisPage /> },
       { path: "colis/:parcelId", element: <GarageParcelDetailPage /> },
       { path: "chauffeurs", element: <GarageChauffeursPage /> },
+      { path: "verifications", element: <IdentityVerificationsPage /> },
       { path: "envoyer-message", element: <ManualMessagePanel /> },
       { path: "assignations", element: <GarageAssignationsPage /> },
       { path: "rapports", element: <GarageRapportsPage /> },
@@ -455,9 +460,11 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <SuperAdminDashboard /> },
       { path: "colis", element: <ColisPage /> },
+      { path: "colis/:parcelId", element: <ColisPage /> },
       { path: "chauffeurs", element: <ChauffeursPage /> },
       { path: "users", element: <UtilisateursPage /> },
       { path: "professionnels", element: <BusinessReviewScreen /> },
+      { path: "api-keys", element: <ClientApiKeysScreen /> },
       { path: "zones", element: <ZonesPage /> },
       { path: "stats", element: <StatistiquesPage /> },
       {
@@ -539,7 +546,9 @@ export const router = createBrowserRouter([
         ),
       },
       { index: true, element: <SupportDashboard /> },
+      { path: "verifications", element: <IdentityVerificationsPage /> },
       { path: "conversations", element: <SupportConversationsScreen /> },
+      { path: "api-keys", element: <ClientApiKeysScreen /> },
       { path: "envoyer-message", element: <ManualMessagePanel /> },
       { path: "chauffeurs/:userId", element: <DriverDetailPage /> },
       {
@@ -558,7 +567,16 @@ export const router = createBrowserRouter([
         ),
       },
       { path: "assistances", element: <AssistancesPage /> },
+      {
+        path: "especes",
+        element: (
+          <RequireRole roles={["super_admin", "support"]}>
+            <CashDeclarationsPage />
+          </RequireRole>
+        ),
+      },
       { path: "colis", element: <ColisPage /> },
+      { path: "colis/:parcelId", element: <ColisPage /> },
       { path: "chauffeurs", element: <ChauffeursPage /> },
       { path: "users", element: <UtilisateursPage /> },
       // Les tickets, les journaux techniques et les incidents suivent le
@@ -634,5 +652,33 @@ export const router = createBrowserRouter([
         <RoleHomeRedirect />
       </RequireAuth>
     ),
+  },
+];
+
+// Les ouvertures directes et les changements natifs d'ancre peuvent tous
+// avoir la clé "default". Isoler chaque fragment du document évite que
+// l'ancienne position du pied de page prenne le pas sur la nouvelle cible.
+function scrollKey({ key, hash }: Location) {
+  return key === "default" ? `initial-${performance.timeOrigin}${hash}` : key;
+}
+
+// Sous le Suspense de l'application, la cible existe dès que la page est prête.
+// React Router gère les fragments, le haut des nouvelles pages et l'historique.
+export const router = createBrowserRouter([
+  {
+    element: (
+      <>
+        <PageStateProvider>
+          <Outlet />
+        </PageStateProvider>
+        <ScrollRestoration getKey={scrollKey} />
+      </>
+    ),
+    errorElement: <RouteFailure />,
+    // Les pages internes conservent le menu de leur espace en cas d'erreur.
+    children: pages.map(page => page.children ? {
+      ...page,
+      children: page.children.map(child => ({ errorElement: <RouteFailure />, ...child })),
+    } : page),
   },
 ]);

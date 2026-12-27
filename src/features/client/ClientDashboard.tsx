@@ -1,3 +1,4 @@
+import { ActiveDispatch } from '@/features/transport/Dispatch'
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HomeBanner, HomeButton, HomeError, HomeLoading, HomePage, HomeRoute, HomeRow, HomeTitle } from '@/components/home/HomeBlocks'
@@ -24,6 +25,14 @@ export function ClientDashboard() {
 
   const open = (p: Parcel) => navigate(isUnderway(p) ? `/client/suivi?tracking=${encodeURIComponent(p.trackingNumber)}` : `/client/colis/${p.id}`)
   const send = <HomeButton icon="add" onClick={() => navigate('/client/nouveau')}>Envoyer un colis</HomeButton>
+  const directPickup = (
+    <div className="home-list">
+      <HomeRow icon="two_wheeler" tone="confirmed" title="Trouver un Tiak-Tiak"
+        detail="Moto, tricycle ou camion à proximité" onClick={() => navigate('/client/nouveau?mode=tiak')} />
+      <HomeRow icon="directions_bus" tone="confirmed" title="Remettre au chauffeur"
+        detail="Car, taxi-brousse, Tata ou DDD · Choisir un arrêt" onClick={() => navigate('/client/annonces')} />
+    </div>
+  )
   const track = (
     <div>
       <HomeTitle>Vous attendez un colis ?</HomeTitle>
@@ -51,7 +60,7 @@ export function ClientDashboard() {
             <div className="home-actions"><HomeButton kind="panel" icon="add" onClick={() => navigate('/client/nouveau')}>Envoyer un colis</HomeButton></div>
           </div>
         }
-        aside={track}
+        aside={<><ActiveDispatch />{directPickup}{track}</>}
       />
     )
   }
@@ -64,6 +73,7 @@ export function ClientDashboard() {
       label="Accueil"
       main={
         <>
+          <ActiveDispatch />
           {home.offerCount > 0 && (
             <HomeBanner
               title={city ? `${count} pour ${city}` : `${count} reçue${many ? 's' : ''}`}
@@ -80,6 +90,7 @@ export function ClientDashboard() {
             <div className="home-actions"><HomeButton kind="panel" onClick={() => open(featured)}>{isUnderway(featured) ? 'Suivre ce colis' : 'Voir ce colis'}</HomeButton></div>
           </div>
           {send}
+          {directPickup}
         </>
       }
       aside={others.length === 0 ? track : (

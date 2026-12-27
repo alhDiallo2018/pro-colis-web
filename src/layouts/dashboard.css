@@ -1,3 +1,4 @@
+#main-content, #route-import { scroll-margin-top: calc(var(--header-h) + 12px); }
 .pc-skip-link { position: fixed; top: 8px; left: 16px; transform: translateY(-150%); z-index: 1100; padding: 12px 20px; background: var(--surface-card); color: var(--text-link); border-radius: var(--radius-sm); }
 .pc-skip-link:focus { transform: none; }
 .pc-menu-close { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 44px; margin-bottom: 12px; color: inherit; background: transparent; border: 1px solid var(--slate-600); border-radius: var(--radius-sm); cursor: pointer; }

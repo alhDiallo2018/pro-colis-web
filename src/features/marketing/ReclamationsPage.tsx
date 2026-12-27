@@ -1,44 +1,14 @@
+import { useSiteContent } from './useSiteContent'
+import { SupportEmailLink } from './SupportLinks'
 import { useState } from 'react'
 import { Button, Input, Select, Textarea, Toast } from '@/ds'
 import type { ToastTone } from '@/ds'
 import { MarketingLayout, MarketingHero, MarketingSection, MarketingAlert, MarketingFeatureGrid } from './MarketingLayout'
-import type { MarketingFeatureItem } from './MarketingLayout'
 import { useSupportContact } from '@/lib/usePublicConfig'
 import { buildSupportMailto, sendSupportMessage, checkSupportRateLimit, recordSupportSend, formatWait } from '@/lib/api/support'
 import { useAuthStore } from '@/store/auth'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-const RECLAMATION_TYPES = [
-  'Retard de livraison',
-  'Colis endommagé',
-  'Colis perdu',
-  'Problème de paiement',
-  'Comportement inapproprié',
-  'Autre',
-]
-
-const INFO_REQUIRED: MarketingFeatureItem[] = [
-  { icon: 'qr_code_2', tone: 'teal', title: 'Numéro de suivi', text: 'exemple : PC-7F3K-2291' },
-  { icon: 'event', tone: 'teal', title: 'Date et heure', text: 'de l\'expédition' },
-  { icon: 'description', tone: 'teal', title: 'Description détaillée', text: 'du problème rencontré' },
-  { icon: 'photo_camera', tone: 'amber', title: 'Photos', text: 'du colis si endommagé' },
-  { icon: 'contact_page', tone: 'teal', title: 'Coordonnées', text: 'nom, téléphone, email' }
-]
-
-const PROCESSING_DELAYS: MarketingFeatureItem[] = [
-  { icon: 'mark_email_read', tone: 'teal', title: 'Accusé de réception', text: 'sous 48 heures ouvrées' },
-  { icon: 'search', tone: 'teal', title: 'Analyse et résolution', text: 'sous 7 jours ouvrés' },
-  { icon: 'hourglass_empty', tone: 'amber', title: 'Cas complexes', text: 'délai supplémentaire possible, vous serez informé' }
-]
-
-const RECLAMATION_CATEGORIES: MarketingFeatureItem[] = [
-  { icon: 'schedule', tone: 'amber', title: 'Retard de livraison', text: 'livraison non effectuée dans les délais convenus' },
-  { icon: 'package_2', tone: 'rose', title: 'Colis endommagé', text: 'dommages constatés à la livraison (photos requises)' },
-  { icon: 'help', tone: 'rose', title: 'Colis perdu', text: 'colis jamais livré, sans justification du chauffeur' },
-  { icon: 'credit_card', tone: 'rose', title: 'Problème de paiement', text: 'débit non autorisé, montant incorrect, non-versement' },
-  { icon: 'block', tone: 'rose', title: 'Comportement inapproprié', text: 'comportement abusif ou non professionnel' }
-]
 
 interface ReclamationErrors {
   name?: string
@@ -48,6 +18,7 @@ interface ReclamationErrors {
 }
 
 export function ReclamationsPage() {
+  const site = useSiteContent()
   const accessToken = useAuthStore((s) => s.accessToken)
   const support = useSupportContact()
   const [name, setName] = useState('')
@@ -98,6 +69,11 @@ export function ReclamationsPage() {
     const payload = { subject: fullSubject, message: fullMessage, name: name.trim(), email: email.trim() }
 
     if (!accessToken) {
+      if (!support.email) {
+        setFeedback({ tone: 'error', message: 'L’adresse email du support est indisponible. Réessayez plus tard.' })
+        setSending(false)
+        return
+      }
       window.location.href = buildSupportMailto(payload, support.email)
       setFeedback({ tone: 'warning', message: `Votre application email va s'ouvrir pour envoyer la réclamation à ${support.email}.` })
       setSending(false)
@@ -107,13 +83,17 @@ export function ReclamationsPage() {
     try {
       await sendSupportMessage(payload)
       recordSupportSend()
-      setFeedback({ tone: 'success', message: 'Réclamation envoyée ! Un accusé de réception vous sera adressé sous 48h ouvrées.' })
+      setFeedback({ tone: 'success', message: `Réclamation envoyée ! Un accusé de réception vous sera adressé sous ${site.ackHours}h ouvrées.` })
       setName('')
       setEmail('')
       setTracking('')
       setType('')
       setDescription('')
     } catch {
+      if (!support.email) {
+        setFeedback({ tone: 'error', message: 'Envoi impossible. Votre réclamation est conservée dans le formulaire.' })
+        return
+      }
       window.location.href = buildSupportMailto(payload, support.email)
       setFeedback({
         tone: 'warning',
@@ -129,9 +109,9 @@ export function ReclamationsPage() {
         <MarketingHero
             eyebrow="Support"
             eyebrowIcon="report"
-            title={<>RÉCLAMATIONS</>}
-            lead="SendProColis — Nous sommes à votre écoute"
-            updated="17 juillet 2026"
+            title={site.claimsTitle}
+            lead={site.claimsLead}
+            updated={site.claimsUpdated}
         />
         <div className="mkt-sections">
           <MarketingAlert tone="amber" title="Besoin d'aide ?">
@@ -141,7 +121,7 @@ export function ReclamationsPage() {
           <MarketingSection title="1. Comment déposer une réclamation" icon="report" iconTone="rose">
             <p>
               Vous pouvez déposer une réclamation via le formulaire ci-dessous ou en nous écrivant à l'adresse suivante :{' '}
-              <EmailLink email={support.email} />.
+              <SupportEmailLink />.
             </p>
             <p>
               Nous vous recommandons de fournir le maximum d'informations pour nous permettre de traiter votre
@@ -151,7 +131,7 @@ export function ReclamationsPage() {
 
           <MarketingSection title="2. Informations à fournir" icon="description" iconTone="teal">
             <p>Afin de faciliter le traitement de votre réclamation, merci de fournir les informations suivantes :</p>
-            <MarketingFeatureGrid items={INFO_REQUIRED} />
+            <MarketingFeatureGrid items={site.claimsInfoRequired} />
           </MarketingSection>
 
           <MarketingSection title="3. Formulaire de réclamation" icon="edit_note" iconTone="indigo">
@@ -194,7 +174,7 @@ export function ReclamationsPage() {
                     label="Type de réclamation"
                     icon="report"
                     placeholder="Choisir un type"
-                    options={RECLAMATION_TYPES}
+                    options={[...site.claimsReclamationCategories.map(item => item.title), 'Autre']}
                     value={type}
                     onChange={(e) => setType(e.target.value)}
                     error={errors.type}
@@ -231,12 +211,12 @@ export function ReclamationsPage() {
 
           <MarketingSection title="4. Délais de traitement" icon="schedule" iconTone="teal">
             <p>Notre équipe s'engage à traiter votre réclamation dans les meilleurs délais :</p>
-            <MarketingFeatureGrid items={PROCESSING_DELAYS} />
+            <MarketingFeatureGrid items={site.claimsProcessingDelays} />
           </MarketingSection>
 
           <MarketingSection title="5. Types de réclamations traitées" icon="category" iconTone="amber">
             <p>Nous traitons les types de réclamations suivants :</p>
-            <MarketingFeatureGrid items={RECLAMATION_CATEGORIES} />
+            <MarketingFeatureGrid items={site.claimsReclamationCategories} />
           </MarketingSection>
 
           <MarketingSection title="6. Escalade" icon="trending_up" iconTone="indigo">
@@ -246,17 +226,11 @@ export function ReclamationsPage() {
             </p>
             <ul>
               <li><strong>Escalade :</strong> examen par un responsable hiérarchique</li>
-              <li><strong>Délai :</strong> réponse définitive sous 14 jours ouvrés</li>
-              <li><strong>Dernier recours :</strong> saisie des autorités compétentes ou des juridictions de Dakar</li>
+              <li><strong>Délai :</strong> réponse définitive sous {site.appealDays} jours ouvrés</li>
+              <li><strong>Dernier recours :</strong> saisie des autorités compétentes ou des juridictions de {site.courtCity}</li>
             </ul>
           </MarketingSection>
         </div>
       </MarketingLayout>
-  )
-}
-
-function EmailLink({ email }: { email: string }) {
-  return (
-      <a href={`mailto:${email}`}>{email}</a>
   )
 }

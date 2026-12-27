@@ -116,7 +116,7 @@ export function useNetworkCoverage() {
 
 function useHasSlaAccess() {
   const role = useAuthStore((state) => state.user?.role)
-  return role === 'support' || role === 'support_technique' || role === 'super_admin'
+  return role === 'support' || role === 'super_admin'
 }
 
 export function useSupportSlaOverview() {

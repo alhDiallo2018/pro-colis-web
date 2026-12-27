@@ -82,6 +82,7 @@ export async function driverCashDeclarations(params: {
 }
 
 export async function listCashDeclarations(params: {
+  parcelId?: string
   page?: number
   limit?: number
   status?: CashDeclarationStatus

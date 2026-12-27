@@ -1,3 +1,4 @@
+import { IncomingDispatches } from '@/features/transport/Dispatch'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ParcelDetailDialog } from '@/components/ParcelDetailDialog'
@@ -17,7 +18,6 @@ import { DeliveryDialog } from './DeliveryDialog'
 import { DRIVER_NEXT_STEP } from './driverSteps'
 import { useAdvanceParcel, useDriverBidsSent, useDriverFreeParcels, useDriverParcels, useDriverProposals, useUpdateDriverStatus } from './hooks'
 import { ItineraireDialog } from './ItineraireDialog'
-import { PayCommissionDialog } from './PayCommissionDialog'
 
 /** Accueil chauffeur : la mission en cours et le bouton de sa prochaine étape. */
 export function DriverDashboard() {
@@ -35,7 +35,6 @@ export function DriverDashboard() {
   const [detail, setDetail] = useState<Parcel | null>(null)
   const [delivering, setDelivering] = useState<Parcel | null>(null)
   const [cashTarget, setCashTarget] = useState<Parcel | null>(null)
-  const [commissionTarget, setCommissionTarget] = useState<Parcel | null>(null)
 
   const parcels = mine.data?.parcels
   const missions = useMemo(() => driverMissions(parcels ?? [], user?.id), [parcels, user?.id])
@@ -108,6 +107,7 @@ export function DriverDashboard() {
         label="Accueil chauffeur"
         main={
           <>
+            <IncomingDispatches />
             {proposed.length > 0 && (
               <HomeBanner title={proposed.length > 1 ? `${proposed.length} colis proposés` : 'On vous propose un colis'} detail={proposed.length === 1 ? proposalLine(proposed[0]) : undefined} action="Répondre" onClick={goMissions} />
             )}
@@ -155,11 +155,9 @@ export function DriverDashboard() {
         onDelivered={(p) => {
           setDelivering(null)
           if (needsCashDeclaration(p)) setCashTarget(p)
-          else if (p.paymentMethod === 'cash' && p.price && p.price > 0) setCommissionTarget(p)
         }}
       />
-      <DeclareCashDialog parcel={cashTarget} onClose={() => setCashTarget(null)} onDeclared={(p) => { setCashTarget(null); setCommissionTarget(p) }} />
-      <PayCommissionDialog parcel={commissionTarget} onClose={() => setCommissionTarget(null)} />
+      <DeclareCashDialog parcel={cashTarget} onClose={() => setCashTarget(null)} onDeclared={() => setCashTarget(null)} />
     </>
   )
 }

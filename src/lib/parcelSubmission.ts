@@ -13,6 +13,7 @@ export interface PendingParcel {
   requestId: string;
   payload: CreateParcelPayload;
   parcelId?: string;
+  tiak?: boolean;
   media: PendingMedia[];
   savedAt: number;
 }

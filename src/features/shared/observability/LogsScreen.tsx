@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useEffect, useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Badge, Button, EmptyState, Icon, Input, SegmentedControl, Select, StatBox, Switch, Tabs } from '@/ds'
@@ -20,6 +21,7 @@ import { ServiceHealthStrip } from './ServiceHealthStrip'
 import { sourceLabel, timeAgo } from './labels'
 import { useLogAnchor, useObservabilityLogs, useObservabilitySummary } from './hooks'
 
+const FIRST_PAGE: string[] = []
 const HOUR_MS = 60 * 60 * 1000
 
 const RANGES = [
@@ -61,15 +63,15 @@ export function LogsScreen() {
   const role = useAuthStore((state) => state.user?.role)
   const canExport = role === 'super_admin'
 
-  const [range, setRange] = useState('1h')
-  const [source, setSource] = useState<LogSource | ''>('')
-  const [group, setGroup] = useState('all')
-  const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
-  const [requestIdInput, setRequestIdInput] = useState('')
-  const [requestId, setRequestId] = useState('')
-  const [autoRefresh, setAutoRefresh] = useState(true)
-  const [cursors, setCursors] = useState<string[]>([])
+  const [range, setRange] = usePageState('range', '1h')
+  const [source, setSource] = usePageState<LogSource | ''>('source', '')
+  const [group, setGroup] = usePageState('group', 'all')
+  const [searchInput, setSearchInput] = usePageState('searchInput', '')
+  const [search, setSearch] = usePageState('search', '')
+  const [requestIdInput, setRequestIdInput] = usePageState('requestIdInput', '')
+  const [requestId, setRequestId] = usePageState('requestId', '')
+  const [autoRefresh, setAutoRefresh] = usePageState('autoRefresh', true)
+  const [cursors, setCursors] = usePageState('cursors', FIRST_PAGE)
   const [exportFormat, setExportFormat] = useState<ExportFormat>('csv')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -77,25 +79,21 @@ export function LogsScreen() {
   // La recherche part au serveur après la frappe : chaque caractère
   // déclencherait sinon une requête Loki, limitée à 30 par minute.
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchInput.trim()), 400)
+    if (searchInput.trim() === search && requestIdInput.trim() === requestId) return
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim())
+      setRequestId(requestIdInput.trim())
+      setCursors(FIRST_PAGE)
+    }, 400)
     return () => clearTimeout(timer)
-  }, [searchInput])
-
-  useEffect(() => {
-    const timer = setTimeout(() => setRequestId(requestIdInput.trim()), 400)
-    return () => clearTimeout(timer)
-  }, [requestIdInput])
+  }, [searchInput, requestIdInput, search, requestId, setSearch, setRequestId, setCursors])
 
   const rangeMs = RANGES.find((item) => item.value === range)?.ms ?? HOUR_MS
   const paging = cursors.length > 0
   const { anchor, refresh } = useLogAnchor(autoRefresh, paging)
 
-  // Tout changement de filtre invalide la pile de curseurs : un curseur ne vaut
-  // que pour la fenêtre qui l'a produit.
-  useEffect(() => {
-    setCursors([])
-  }, [range, source, group, search, requestId])
-
+  // Seule une modification des critères remet les curseurs à zéro.
+  // Un retour par l'historique reprend la même fenêtre de résultats.
   const levels = LEVEL_GROUPS.find((item) => item.value === group)?.levels ?? []
   const from = useMemo(() => new Date(anchor - rangeMs).toISOString(), [anchor, rangeMs])
 
@@ -141,6 +139,9 @@ export function LogsScreen() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {summaryQuery.isError && !unavailable && (
+        <Button variant="secondary" onClick={() => summaryQuery.refetch()}>Réessayer de charger le résumé</Button>
+      )}
       <ServiceHealthStrip
         services={summary?.services ?? []}
         unavailable={unavailable}
@@ -149,7 +150,7 @@ export function LogsScreen() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         <StatBox icon="storage" tone="primary" value={summary?.total ?? '—'} label={`Événements · ${range}`} />
-        <StatBox icon="error" tone={errorCount > 0 ? 'red' : 'green'} value={errorCount} label="Erreurs et incidents" />
+        <StatBox icon="error" tone={errorCount > 0 ? 'red' : 'green'} value={summary ? errorCount : '—'} label="Erreurs et incidents" />
         <StatBox
           icon="hub"
           tone="teal"
@@ -184,10 +185,10 @@ export function LogsScreen() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <SegmentedControl size="sm" options={RANGES} value={range} onChange={setRange} />
+            <SegmentedControl size="sm" options={RANGES} value={range} onChange={value => { setRange(value); setCursors(FIRST_PAGE) }} />
             <Select
               value={source}
-              onChange={(e: ChangeEvent<HTMLSelectElement>) => setSource(e.target.value as LogSource | '')}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => { setSource(e.target.value as LogSource | ''); setCursors(FIRST_PAGE) }}
               options={SOURCE_OPTIONS}
               style={{ minWidth: 180 }}
             />
@@ -256,7 +257,7 @@ export function LogsScreen() {
           <Tabs
             items={LEVEL_GROUPS.map((item) => ({ value: item.value, label: item.label, count: countFor(item) }))}
             value={group}
-            onChange={setGroup}
+            onChange={value => { setGroup(value); setCursors(FIRST_PAGE) }}
           />
         </div>
 
@@ -315,6 +316,7 @@ export function LogsScreen() {
           onFilterRequestId={(value) => {
             setRequestIdInput(value)
             setRequestId(value)
+            setCursors(FIRST_PAGE)
           }}
         />
 

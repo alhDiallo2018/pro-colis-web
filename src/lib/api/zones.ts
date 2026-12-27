@@ -34,7 +34,7 @@ export async function listZones(params?: {
   search?: string
 }): Promise<{ zones: Zone[]; pagination: { total: number; page: number; limit: number; totalPages: number } }> {
   const { data } = await api.get('/super-admin/zones', { params })
-  return { zones: data.data ?? [], pagination: data.pagination }
+  return { zones: data.zones ?? data.data ?? [], pagination: data.pagination }
 }
 
 export interface ResolveZonePayload {

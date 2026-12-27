@@ -8,7 +8,6 @@ import { NegotiationTurn } from '@/components/NegotiationTurn'
 import { ProposalsPanel } from './ProposalsPanel'
 import { DeliveryDialog } from './DeliveryDialog'
 import { DRIVER_NEXT_STEP } from './driverSteps'
-import { PayCommissionDialog } from './PayCommissionDialog'
 import { DeclareCashDialog } from './DeclareCashDialog'
 import { DriverCancelDialog } from './DriverCancelDialog'
 import { needsCashDeclaration } from './cashDeclaration'
@@ -31,7 +30,6 @@ export function MissionsScreen() {
   const driverId = user?.id
   const [deliverTarget, setDeliverTarget] = useState<Parcel | null>(null)
   const [detailTarget, setDetailTarget] = useState<Parcel | null>(null)
-  const [commissionTarget, setCommissionTarget] = useState<Parcel | null>(null)
   const [cashTarget, setCashTarget] = useState<Parcel | null>(null)
   const [cancelTarget, setCancelTarget] = useState<Parcel | null>(null)
   const [handoverTarget, setHandoverTarget] = useState<Parcel | null>(null)
@@ -214,7 +212,6 @@ export function MissionsScreen() {
         onDelivered={(p) => {
           setDeliverTarget(null)
           if (needsCashDeclaration(p)) setCashTarget(p)
-          else if (p.paymentMethod === 'cash' && p.price && p.price > 0) setCommissionTarget(p)
         }}
       />
       <ParcelDetailDialog parcel={detailTarget} onClose={() => setDetailTarget(null)} />
@@ -222,12 +219,10 @@ export function MissionsScreen() {
       <DeclareCashDialog
         parcel={cashTarget}
         onClose={() => setCashTarget(null)}
-        onDeclared={(p) => {
+        onDeclared={() => {
           setCashTarget(null)
-          setCommissionTarget(p)
         }}
       />
-      <PayCommissionDialog parcel={commissionTarget} onClose={() => setCommissionTarget(null)} />
       {handoverTarget && <HandoverInitiateDialog parcel={handoverTarget} onClose={() => setHandoverTarget(null)} />}
 
       {negotiateTarget && (

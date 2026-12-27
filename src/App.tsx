@@ -40,6 +40,16 @@ function LimitsBootstrap() {
  *  appliqué, ce qui évite un flash of unstyled content. La propagation vers
  *  le Service Worker passe par `BrandingBridge` (dans `PwaProvider`). */
 function BrandingBootstrap() {
+  // Le panneau admin peut être ouvert dans un autre onglet que le site public.
+  useEffect(() => {
+    const refresh = (event: StorageEvent) => {
+      if (event.key === "procolis:config-updated") {
+        void queryClient.invalidateQueries({ queryKey: ["public", "config"] });
+      }
+    };
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
   const branding = useBranding();
   const notifications = useNotificationsConfig();
   useEffect(() => {

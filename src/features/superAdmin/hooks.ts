@@ -10,10 +10,11 @@ import * as assistancesApi from '@/lib/api/assistances'
 import * as expensesApi from '@/lib/api/expenses'
 import * as identityApi from '@/lib/api/identity'
 import * as cashPaymentsApi from '@/lib/api/cash-payments'
+import { useAuthStore } from '@/store/auth'
 import { queryClient } from '@/lib/queryClient'
 
-export function useAdminParcels(params: ListParams = {}) {
-  return useQuery({ queryKey: ['admin', 'parcels', params], queryFn: () => roles.adminParcels(params) })
+export function useAdminParcels(params: ListParams = {}, enabled = true) {
+  return useQuery({ queryKey: ['admin', 'parcels', params], queryFn: () => roles.adminParcels(params), enabled })
 }
 
 /** Recherche transverse sur les colis (numéro de suivi, expéditeur, destinataire). */
@@ -132,11 +133,17 @@ export function useUpdateUserStatus() {
   return useMutation({
     mutationFn: ({ userId, status }: { userId: string; status: 'active' | 'suspended' }) =>
       roles.adminUpdateUserStatus(userId, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }),
+    onSuccess: invalidateUsers,
   })
 }
 
-const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+const invalidateUsers = () => {
+  void queryClient.invalidateQueries({ queryKey: ['admin', 'drivers'] })
+  void queryClient.invalidateQueries({ queryKey: ['staff-directory'] })
+  void queryClient.invalidateQueries({ queryKey: ['message-recipients'] })
+  void queryClient.invalidateQueries({ queryKey: ['admin', 'global-stats'] })
+  return queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+}
 
 export function useCreateUser() {
   return useMutation({
@@ -272,14 +279,17 @@ export function useAdminPayments(params: ListParams = {}) {
 }
 
 function invalidateCashDeclarations() {
-  queryClient.invalidateQueries({ queryKey: ['admin', 'payments', 'cash'] })
+  queryClient.invalidateQueries({ queryKey: ['staff-parcels'] })
+  queryClient.invalidateQueries({ queryKey: ['admin', 'global-stats'] })
+  queryClient.invalidateQueries({ queryKey: ['admin', 'parcels'] })
+  queryClient.invalidateQueries({ queryKey: ['me', 'garage-stats'] })
   queryClient.invalidateQueries({ queryKey: ['admin', 'payments'] })
 }
 
-export function useCashDeclarations(status: cashPaymentsApi.CashDeclarationStatus = 'processing') {
+export function useCashDeclarations(status: cashPaymentsApi.CashDeclarationStatus = 'processing', page = 1, parcelId?: string) {
   return useQuery({
-    queryKey: ['admin', 'payments', 'cash', status],
-    queryFn: () => cashPaymentsApi.listCashDeclarations({ status, limit: 100 }),
+    queryKey: ['admin', 'payments', 'cash', status, page, parcelId],
+    queryFn: () => cashPaymentsApi.listCashDeclarations({ status, page, parcelId, limit: 20 }),
   })
 }
 
@@ -484,41 +494,22 @@ export function useDeleteExpense() {
 
 // --- Vérifications d'identité (KYC chauffeur) ---
 
-function invalidateVerifications() {
-  queryClient.invalidateQueries({ queryKey: ['admin', 'identity'] })
-}
-
 export function useIdentityVerifications(params: ListParams = {}) {
+  const session = useAuthStore(s => s.sessionId)
   return useQuery({
-    queryKey: ['admin', 'identity', params],
+    queryKey: ['admin', 'identity', session, params],
+    gcTime: 0,
+    retry: false,
     queryFn: () => identityApi.listVerifications(params),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 }
 
-export function useApproveVerification() {
+export function useReviewDocument() {
   return useMutation({
-    mutationFn: (id: string) => identityApi.approveVerification(id),
-    onSuccess: invalidateVerifications,
-  })
-}
-
-export function useRejectVerification() {
-  return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => identityApi.rejectVerification(id, reason),
-    onSuccess: invalidateVerifications,
-  })
-}
-
-export function useRequestInfoVerification() {
-  return useMutation({
-    mutationFn: ({ id, message }: { id: string; message: string }) => identityApi.requestInfoVerification(id, message),
-    onSuccess: invalidateVerifications,
-  })
-}
-
-export function useDeleteVerification() {
-  return useMutation({
-    mutationFn: (id: string) => identityApi.deleteVerification(id),
-    onSuccess: invalidateVerifications,
+    mutationFn: identityApi.reviewDocument,
+    // Une décision concurrente impose aussi de relire la file de traitement.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin', 'identity'] }),
   })
 }

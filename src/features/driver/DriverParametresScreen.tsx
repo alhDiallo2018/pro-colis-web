@@ -1,3 +1,5 @@
+import { DriverMembership } from '@/features/business/Membership'
+import { AccountTools } from '@/features/shared/AccountTools'
 import { useMemo } from 'react'
 import { Card, SegmentedControl, Toast } from '@/ds'
 import { useAuthStore } from '@/store/auth'
@@ -73,6 +75,8 @@ export function DriverParametresScreen() {
 
       <JourneySharing />
 
+      <DriverMembership />
+      <AccountTools />
       <SecurityCard />
 
       <NotificationPreferencesSheet userEmail={user.email} userPhone={user.phone} />

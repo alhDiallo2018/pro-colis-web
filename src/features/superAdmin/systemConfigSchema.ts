@@ -1,3 +1,7 @@
+import { SITE_SECTIONS } from './siteSections'
+import { parseSiteInput } from './siteFields'
+import { DEFAULT_BRANDING } from '@/lib/api/publicConfig'
+
 /**
  * Schéma UI des ~90 clés `SystemConfig`.
  *
@@ -26,6 +30,10 @@ export type FieldKind =
   | 'select'
   | 'string-array'
   | 'help-guides'
+  | 'social'
+  | 'custom-social'
+  | 'rows'
+  | 'lines'
 
 export interface FieldDef {
   /** Clé complète telle qu'elle existe en DB (`timings.parcelStatusPollMs`). */
@@ -36,6 +44,7 @@ export interface FieldDef {
   description?: string
   /** Type d'input attendu. */
   kind: FieldKind
+  defaultValue?: unknown
   /** Unité suffixée (ms, s, Kg, %, …). Facultatif. */
   unit?: string
   /** Pour `kind: 'select'` uniquement. */
@@ -290,15 +299,15 @@ const BRANDING: SectionDef = {
   subtitle: 'Nom de l\'app, couleurs, logos, favicon, icônes notification.',
   icon: 'palette',
   fields: [
-    { key: 'branding.appName', label: 'Nom de l\'application', kind: 'text' },
-    { key: 'branding.shortName', label: 'Nom court (PWA)', kind: 'text' },
+    { key: 'branding.appName', defaultValue: DEFAULT_BRANDING.appName, label: 'Nom de l\'application', kind: 'text' },
+    { key: 'branding.shortName', defaultValue: DEFAULT_BRANDING.shortName, label: 'Nom court (PWA)', kind: 'text' },
     { key: 'branding.themeColor', label: 'Couleur thème', kind: 'color' },
     { key: 'branding.backgroundColor', label: 'Couleur de fond', kind: 'color' },
     { key: 'branding.primaryColor', label: 'Couleur primaire', kind: 'color' },
     { key: 'branding.secondaryColor', label: 'Couleur secondaire', kind: 'color' },
-    { key: 'branding.logoUrl', label: 'URL du logo', kind: 'url' },
+    { key: 'branding.logoUrl', defaultValue: DEFAULT_BRANDING.logoUrl, label: 'URL du logo', kind: 'url' },
     { key: 'branding.logoDarkUrl', label: 'URL du logo (dark)', kind: 'url' },
-    { key: 'branding.faviconUrl', label: 'URL du favicon', kind: 'url' },
+    { key: 'branding.faviconUrl', defaultValue: DEFAULT_BRANDING.faviconUrl, label: 'URL du favicon', kind: 'url' },
     { key: 'branding.iconUrl', label: 'URL icône notification', kind: 'url' },
     { key: 'branding.badgeUrl', label: 'URL badge notification', kind: 'url' },
     { key: 'notifications.fallbackTitle', label: 'Titre notification par défaut', kind: 'text' },
@@ -418,6 +427,7 @@ const ADVANCED: SectionDef = {
 }
 
 export const SYSTEM_CONFIG_SECTIONS: SectionDef[] = [
+  ...SITE_SECTIONS,
   AUTH,
   COMMISSION,
   PAYDUNYA,
@@ -451,6 +461,7 @@ export function unwrapValue(raw: unknown): unknown {
  *  Jette si la valeur est invalide pour le `kind` du champ (ex. couleur
  *  non-hex, nombre négatif, JSON parseable). */
 export function parseFieldInput(field: FieldDef, raw: string): unknown {
+  if (field.key.startsWith('social.') || field.key.startsWith('site.')) return parseSiteInput(field, raw)
   switch (field.kind) {
     case 'number': {
       const n = Number(raw)
@@ -507,6 +518,11 @@ export function stringifyFieldValue(field: FieldDef, value: unknown): string {
   switch (field.kind) {
     case 'boolean':
       return unwrapped === true || unwrapped === 'true' ? 'true' : 'false'
+    case 'lines':
+      return Array.isArray(unwrapped) ? unwrapped.join('\n') : ''
+    case 'social':
+    case 'custom-social':
+    case 'rows':
     case 'json':
       try {
         return JSON.stringify(unwrapped, null, 2)

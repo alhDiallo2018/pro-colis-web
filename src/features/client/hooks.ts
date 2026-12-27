@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as parcelsApi from '@/lib/api/parcels'
 import * as bidsApi from '@/lib/api/bids'
 import * as proposalsApi from '@/lib/api/proposals'
@@ -52,24 +52,20 @@ export function useUpdateProfile() {
   })
 }
 
-export function useMyParcels(params: ListParams = {}) {
+export function useMyParcels(params: ListParams = {}, enabled = true) {
   return useQuery({
     queryKey: ['client', 'parcels', params],
     queryFn: () => parcelsApi.listMine(params),
+    enabled,
   })
 }
 
-export function useSentParcels(params: ListParams = {}) {
+export function useParcelsByTab(tab: 'sent' | 'received', params: ListParams = {}) {
+  // Une seule requête active. Le préfixe reste commun aux invalidations après
+  // création, modification et annulation, y compris pour l'onglet masqué.
   return useQuery({
-    queryKey: ['client', 'parcels', 'sent', params],
-    queryFn: () => parcelsApi.listSent(params),
-  })
-}
-
-export function useReceivedParcels(params: ListParams = {}) {
-  return useQuery({
-    queryKey: ['client', 'parcels', 'received', params],
-    queryFn: () => parcelsApi.listReceived(params),
+    queryKey: ['client', 'parcels', tab, params],
+    queryFn: () => tab === 'sent' ? parcelsApi.listSent(params) : parcelsApi.listReceived(params),
   })
 }
 
@@ -77,6 +73,10 @@ export function useParcel(parcelId: string | undefined) {
   return useQuery({
     queryKey: ['client', 'parcel', parcelId],
     queryFn: () => parcelsApi.getClientParcel(parcelId as string),
+    // Un encaissement peut être déclaré ou confirmé pendant que la fiche
+    // est en arrière-plan, y compris après la livraison.
+    refetchOnWindowFocus: 'always',
+    refetchOnMount: 'always',
     enabled: !!parcelId,
   })
 }
@@ -114,14 +114,18 @@ export function useAnnonce(advertisementId: string | undefined) {
   return useQuery({
     queryKey: ['annonces', 'detail', advertisementId],
     queryFn: () => adsApi.detail(advertisementId as string),
+    refetchInterval: (q) => q.state.data?.pickupPlan && q.state.data.status === 'open' ? 15_000 : false,
     enabled: !!advertisementId,
   })
 }
 
 export function useCreateAnnonceOffer(advertisementId: string) {
   return useMutation({
-    mutationFn: (payload: { price: number; message?: string; parcelId?: string }) => adsApi.createOffer(advertisementId, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['annonces', 'detail', advertisementId] }),
+    mutationFn: (payload: adsApi.JourneyOffer) => adsApi.createOffer(advertisementId, payload),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['annonces'] }),
+      queryClient.invalidateQueries({ queryKey: ['client', 'parcels'] }),
+    ]),
   })
 }
 
@@ -273,50 +277,40 @@ export function useRespondToProposal() {
   })
 }
 
-// --- Clés API self-service (business shipper) ---
-
-function invalidateBusinessApiKeys() {
-  queryClient.invalidateQueries({ queryKey: ['client', 'business-api-keys'] })
-}
-
-export function useBusinessApiKeys() {
+// Séparer les listes par rôle et propriétaire pour éviter qu'une session
+// reprenne les intégrations d'un autre utilisateur sur le même appareil.
+export function useApiKeys(space: businessApiKeysApi.KeySpace) {
   const owner = useAuthStore(s => s.user?.id)
-  return useQuery({
-    queryKey: ['client', 'business-api-keys', owner],
+  const cache = useQueryClient()
+  const queryKey = ['api-keys', space, owner]
+  const query = useQuery({
+    queryKey,
     refetchOnWindowFocus: 'always', gcTime: 0,
-    queryFn: () => businessApiKeysApi.listBusinessApiKeys(),
+    queryFn: () => businessApiKeysApi.listBusinessApiKeys(space),
   })
-}
-
-export function useCreateBusinessApiKey() {
-  return useMutation({
-    gcTime: 0, retry: false,
+  // Une rotation ne doit jamais être rejouée automatiquement. Le secret
+  // disparaît de la mutation dès la fermeture de la boîte de dialogue.
+  const options = {
+    gcTime: 0, retry: false, networkMode: 'always' as const,
+    onSuccess: () => { void cache.invalidateQueries({ queryKey }) },
+  }
+  const create = useMutation({
+    ...options,
     mutationFn: (payload: businessApiKeysApi.CreateBusinessApiKeyPayload) =>
-      businessApiKeysApi.createBusinessApiKey(payload),
-    onSuccess: invalidateBusinessApiKeys,
+      businessApiKeysApi.createBusinessApiKey(payload, space),
   })
-}
-
-export function useRotateBusinessApiKey() {
-  return useMutation({
-    gcTime: 0, retry: false,
-    mutationFn: (keyId: string) => businessApiKeysApi.rotateBusinessApiKey(keyId),
-    onSuccess: invalidateBusinessApiKeys,
+  const rotate = useMutation({
+    ...options,
+    mutationFn: (keyId: string) => businessApiKeysApi.rotateBusinessApiKey(keyId, space),
   })
-}
-
-export function useUpdateBusinessApiKey() {
-  return useMutation({
-    gcTime: 0, retry: false,
+  const update = useMutation({
+    ...options,
     mutationFn: ({ keyId, payload }: { keyId: string; payload: businessApiKeysApi.UpdateBusinessApiKeyPayload }) =>
-      businessApiKeysApi.updateBusinessApiKey(keyId, payload),
-    onSuccess: invalidateBusinessApiKeys,
+      businessApiKeysApi.updateBusinessApiKey(keyId, payload, space),
   })
-}
-
-export function useDeactivateBusinessApiKey() {
-  return useMutation({
-    mutationFn: (keyId: string) => businessApiKeysApi.deactivateBusinessApiKey(keyId),
-    onSuccess: invalidateBusinessApiKeys,
+  const deactivate = useMutation({
+    ...options,
+    mutationFn: (keyId: string) => businessApiKeysApi.deactivateBusinessApiKey(keyId, space),
   })
+  return { query, create, rotate, update, deactivate }
 }

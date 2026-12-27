@@ -4,6 +4,7 @@ import * as statsApi from '@/lib/api/stats'
 import * as addressesApi from '@/lib/api/addresses'
 import * as identityApi from '@/lib/api/identity'
 import * as notificationsApi from '@/lib/api/notifications'
+import { garageId } from '@/features/staff/access'
 import { useAuthStore } from '@/store/auth'
 import { queryClient } from '@/lib/queryClient'
 import { useAppBadge } from '@/features/pwa/useAppBadge'
@@ -41,7 +42,9 @@ export function useMyDriverStats(enabled = true) {
 }
 
 export function useMyGarageStats(enabled = true) {
-  return useQuery({ queryKey: ['me', 'garage-stats'], queryFn: () => statsApi.garageStats(), enabled, staleTime: 30_000 })
+  const user = useAuthStore(s => s.user)
+  const id = user && garageId(user)
+  return useQuery({ queryKey: ['me', 'garage-stats', user?.id, id], queryFn: () => statsApi.garageStats(), enabled: enabled && !!id, staleTime: 30_000 })
 }
 
 export function usePlatformStats(enabled = true) {
@@ -54,12 +57,15 @@ export function useMyAdvertisementStats(enabled = true) {
 
 /** Statut KYC de l'utilisateur connecté. */
 export function useMyIdentityStatus(enabled = true) {
+  const session = useAuthStore(s => s.sessionId)
   return useQuery({
-    queryKey: ['me', 'identity'],
+    queryKey: ['me', 'identity', session],
+    gcTime: 0,
     queryFn: () => identityApi.myIdentityStatus(),
     enabled,
     retry: false,
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 }
 

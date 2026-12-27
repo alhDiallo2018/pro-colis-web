@@ -19,7 +19,7 @@ const TYPES = [
 
 const CHANNELS = [
   { value: 'cash', label: 'Espèces' },
-  { value: 'platform', label: 'En ligne (plateforme)' },
+  { value: 'platform', label: 'PayDunya' },
 ]
 
 const COLLECTION_POINTS = [
@@ -58,7 +58,7 @@ function toForm(parcel: Parcel): FormState {
     isInsured: Boolean(parcel.isInsured),
     departureZoneId: parcel.departureZoneId ?? '',
     arrivalZoneId: parcel.arrivalZoneId ?? '',
-    paymentChannel: parcel.paymentChannel ?? (parcel.paymentMethod === 'cash' ? 'cash' : 'cash'),
+    paymentChannel: parcel.paymentChannel ?? (parcel.paymentMethod && parcel.paymentMethod !== 'cash' ? 'platform' : 'cash'),
     cashCollectionPoint: parcel.cashCollectionPoint ?? 'receiver_delivery',
   }
 }
@@ -94,7 +94,7 @@ function buildPayload(initial: FormState, current: FormState): UpdateParcelPaylo
 
   if (changed('paymentChannel')) {
     payload.paymentChannel = current.paymentChannel
-    payload.paymentMethod = current.paymentChannel === 'cash' ? 'cash' : 'mobile_money'
+    payload.paymentMethod = current.paymentChannel === 'cash' ? 'cash' : 'paydunya'
   }
   // Le point d'encaissement n'a de sens qu'en espèces : on l'efface en repassant
   // en ligne pour ne pas laisser une consigne orpheline.

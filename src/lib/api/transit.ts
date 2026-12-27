@@ -1,3 +1,4 @@
+import { requireLists, incompleteResponse } from './response'
 import { api } from './client'
 import type { TransitOperator, TransitDirection } from '@/ds'
 
@@ -51,6 +52,7 @@ export interface TransitLiveResponse {
 }
 
 export interface TransitDraftResponse {
+  estimated?: boolean
   transitLineId: string
   departureZoneId: string
   arrivalZoneId: string
@@ -59,28 +61,30 @@ export interface TransitDraftResponse {
   itinerary: {
     serviceType: 'shuttle'
     lineNumber: string
-    stops: { zoneId: string; offsetMinutes: number }[]
+    stops: { zoneId: string; name?: string; offsetMinutes: number }[]
   }
 }
 
 export async function listTransitLines(operator?: TransitOperator) {
   const params = operator ? { operator } : {}
   const { data } = await api.get<{ lines: TransitLineSummary[] }>('/transit/lines', { params })
-  return data.lines
+  return requireLists(data, 'les lignes', 'lines').lines
 }
 
 export async function getTransitLine(lineId: string) {
   const { data } = await api.get<{ line: TransitLineDetail }>(`/transit/lines/${lineId}`)
-  return data.line
+  return requireLists(data.line, 'les arrêts de la ligne', 'stops')
 }
 
 export async function getTransitLineLive(lineId: string) {
   const { data } = await api.get<TransitLiveResponse>(`/transit/lines/${lineId}/live`)
-  return data
+  return requireLists(data, 'les départs', 'advertisements')
 }
 
 export async function getTransitDraft(lineId: string) {
   const { data } = await api.get<TransitDraftResponse>(`/transit/lines/${lineId}/draft`)
+  const { stops } = requireLists(data.itinerary, 'le trajet', 'stops')
+  if (stops.length < 2) throw incompleteResponse('le trajet')
   return data
 }
 
@@ -88,5 +92,5 @@ export async function searchTransitStops(q: string) {
   const { data } = await api.get<{ stops: TransitZone[] }>('/transit/stops/search', {
     params: { q },
   })
-  return data.stops
+  return requireLists(data, 'les arrêts', 'stops').stops
 }

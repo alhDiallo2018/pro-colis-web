@@ -1,10 +1,10 @@
-import { useMemo, useState, useEffect } from 'react'
+import { usePageState } from '@/lib/pageState'
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Icon, Input, ParcelCard, Select } from '@/ds'
 import { QueryState } from '@/components/QueryState'
-import { useSentParcels, useReceivedParcels } from './hooks'
+import { useParcelsByTab } from './hooks'
 import { formatDate, formatFcfa, formatWeight, toStatusKey } from '@/lib/format'
-import { queryClient } from '@/lib/queryClient'
 
 const STATUS_GROUPS = [
   { value: '', label: 'Tous', match: [] as string[] },
@@ -30,27 +30,21 @@ const SORTS = [
   { value: 'price_asc', label: 'Prix croissant' },
 ]
 
-const SENDER_TABS: { value: string; label: string; icon: string }[] = [
+type ParcelTab = 'sent' | 'received'
+const SENDER_TABS: { value: ParcelTab; label: string; icon: string }[] = [
   { value: 'sent', label: 'Envoyés', icon: 'outbox' },
   { value: 'received', label: 'Reçus', icon: 'inbox' },
 ]
 
 export function MesColisScreen() {
   const navigate = useNavigate()
-  const [tab, setTab] = useState('sent')
-  const [status, setStatus] = useState('')
-  const [search, setSearch] = useState('')
-  const [type, setType] = useState('')
-  const [sort, setSort] = useState('recent')
+  const [tab, setTab] = usePageState<ParcelTab>('tab', 'sent')
+  const [status, setStatus] = usePageState('status', '')
+  const [search, setSearch] = usePageState('search', '')
+  const [type, setType] = usePageState('type', '')
+  const [sort, setSort] = usePageState('sort', 'recent')
 
-  useEffect(() => {
-    queryClient.invalidateQueries({ queryKey: ['client', 'parcels', tab] })
-  }, [tab])
-
-  const sentQuery = useSentParcels({ limit: 100 })
-  const receivedQuery = useReceivedParcels({ limit: 100 })
-
-  const tabQuery = tab === 'sent' ? sentQuery : receivedQuery
+  const tabQuery = useParcelsByTab(tab, { limit: 100 })
   const all = useMemo(() => tabQuery.data?.parcels ?? [], [tabQuery.data?.parcels])
 
   const parcels = useMemo(() => {

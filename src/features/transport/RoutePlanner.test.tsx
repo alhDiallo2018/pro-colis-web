@@ -1,6 +1,7 @@
 import { beforeEach, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Link, MemoryRouter } from 'react-router-dom'
 import type { Schedule } from './domain'
 import { RoutePlanner } from './RoutePlanner'
 import { useAuthStore } from '@/store/auth'
@@ -31,7 +32,10 @@ function mount() {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <RoutePlanner />
+      <MemoryRouter initialEntries={['/driver/annonces']}>
+        <Link to="#route-import">Importer des trajets</Link>
+        <RoutePlanner />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -89,4 +93,31 @@ it('ne reprend pas la publication privée d’un autre compte', async () => {
     }),
   ).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
+})
+
+it('rouvre l’import depuis les annonces sans perdre le trajet en cours', async () => {
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: template.name }))
+  const summary = screen.getByText('Importer mes trajets (Excel ou CSV)')
+  const link = screen.getByRole('link', { name: 'Importer des trajets' })
+  fireEvent.click(link)
+  await waitFor(() => expect(summary.parentElement).toHaveAttribute('open'))
+  fireEvent.click(summary)
+  expect(summary.parentElement).not.toHaveAttribute('open')
+  fireEvent.click(link)
+  await waitFor(() => expect(summary.parentElement).toHaveAttribute('open'))
+  expect(screen.getByLabelText('Premier départ')).toBeInTheDocument()
+})
+
+it('reprend une ligne de bus en un lot avec le même identifiant de demande', async () => {
+  const transit = { ...template, id: 'transit:971ee1da-bc69-4d14-85ea-c23d64976f7e' }
+  const payload = { requestId: crypto.randomUUID(), availableWeight: 20, proposedPrice: null,
+    departures: [1,2].map(hour => ({ departureAt: new Date(Date.now()+hour*3600000).toISOString(), reverse: hour===2 })) }
+  localStorage.setItem('procolis-route-schedule:driver-1', JSON.stringify({template:transit,payload}))
+  vi.mocked(api.post).mockResolvedValueOnce({data:{count:2}})
+  mount()
+  fireEvent.click(await screen.findByRole('button', {name:'Vérifier / reprendre la publication'}))
+  await screen.findByText('2 départ(s) publié(s).')
+  expect(api.post).toHaveBeenCalledTimes(1)
+  expect(api.post).toHaveBeenCalledWith('/driver/route-templates/'+transit.id+'/departures',payload)
 })

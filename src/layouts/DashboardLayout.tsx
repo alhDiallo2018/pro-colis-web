@@ -1,9 +1,10 @@
+import { useBranding } from '@/lib/usePublicConfig'
 import { Avatar, Icon } from '@/ds'
 import { useLogout } from '@/features/auth/useAuth'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { useAuthStore } from '@/store/auth'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useModalFocus } from '@/lib/useModalFocus'
 import './dashboard.css'
@@ -40,9 +41,8 @@ export interface DashboardLayoutProps {
   greetOnIndex?: boolean
 }
 
-const LOGO = 'SEND'
-
 export function DashboardLayout({ nav, roleLabel, actions, banner, greetOnIndex }: DashboardLayoutProps) {
+  const { logoUrl, appName } = useBranding()
   const { t } = useTranslation()
   const user = useAuthStore((s) => s.user)
   const logout = useLogout()
@@ -57,10 +57,14 @@ export function DashboardLayout({ nav, roleLabel, actions, banner, greetOnIndex 
   // …and close the drawer after navigating on mobile.
   useEffect(() => {
     if (isMobile) setOpen(false)
-  }, [location.pathname, isMobile])
+  }, [location.key, isMobile])
 
   const items = nav.flatMap((s) => s.items)
-  const active = items.find((n) => location.pathname === n.to || (!n.end && location.pathname.startsWith(n.to + '/')))
+  // « Mes annonces » et « Importer des trajets » partagent le même chemin.
+  // On privilégie la section exacte, puis la page et enfin son menu parent.
+  const active = items.find(n => n.to === location.pathname + location.hash)
+    ?? items.find(n => n.to === location.pathname)
+    ?? items.find(n => !n.end && location.pathname.startsWith(n.to + '/'))
   const onIndex = items[0] && location.pathname === items[0].to
   const firstName = user?.fullName?.split(' ')[0] ?? ''
   const title = greetOnIndex && onIndex ? `Bonjour, ${firstName}` : active?.label ?? roleLabel
@@ -116,16 +120,16 @@ export function DashboardLayout({ nav, roleLabel, actions, banner, greetOnIndex 
         {isMobile && <button className="pc-menu-close" onClick={() => setOpen(false)} aria-label="Fermer le menu"><Icon name="close" size={22} /> Fermer</button>}
         <Link
           to="/"
-          aria-label="Retour à l'accueil SendProColis"
+          aria-label={"Retour à l'accueil " + appName}
           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px 18px', color: 'inherit', textDecoration: 'none' }}
         >
           <span style={{ width: 40, height: 40, borderRadius: 10, background: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-            <img src="/logo-procolis.png" alt="" style={{ width: 31, height: 31, objectFit: 'contain' }} />
+            <img src={logoUrl} alt="" style={{ width: 31, height: 31, objectFit: 'contain' }} />
           </span>
           <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 17 }}>
-            {LOGO}
-            <span style={{ color: 'var(--amber-400)' }}>PRO</span>
-            <span style={{ color: 'inherit' }}>COLIS</span>
+            {appName === 'SendProColis'
+              ? <>SEND<span style={{ color: 'var(--amber-400)' }}>PRO</span>COLIS</>
+              : appName}
           </span>
         </Link>
 
@@ -149,11 +153,11 @@ export function DashboardLayout({ nav, roleLabel, actions, banner, greetOnIndex 
                 </div>
               )}
               {section.items.map((n) => (
-                <NavLink
+                <Link
                   key={n.to}
                   to={n.to}
-                  end={n.end ?? n.to.split('/').length <= 2}
-                  style={({ isActive }) => ({
+                  aria-current={active === n ? 'page' : undefined}
+                  style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 12,
@@ -165,17 +169,13 @@ export function DashboardLayout({ nav, roleLabel, actions, banner, greetOnIndex 
                     fontWeight: 600,
                     fontSize: 14,
                     textDecoration: 'none',
-                    color: isActive ? '#fff' : 'rgba(255,255,255,0.66)',
-                    background: isActive ? 'var(--teal-600)' : 'transparent',
-                  })}
+                    color: active === n ? '#fff' : 'rgba(255,255,255,0.66)',
+                    background: active === n ? 'var(--teal-600)' : 'transparent',
+                  }}
                 >
-                  {({ isActive }) => (
-                    <>
-                      <Icon name={n.icon} size={21} fill={isActive} />
-                      {n.labelKey ? t(n.labelKey) : n.label}
-                    </>
-                  )}
-                </NavLink>
+                  <Icon name={n.icon} size={21} fill={active === n} />
+                  {n.labelKey ? t(n.labelKey) : n.label}
+                </Link>
               ))}
             </div>
             )

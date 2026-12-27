@@ -99,6 +99,16 @@ function GeneralSupportDashboard() {
         <StatBox icon="task_alt" tone="green" value={summary?.resolved ?? '—'} label="Résolues" />
       </div>
 
+      <Panel title="Suivi des colis" action={
+        <Button size="sm" variant="secondary" onClick={() => navigate('/support-admin/colis')}>Voir les colis</Button>
+      }>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
+          <StatBox icon="package_2" label="En attente" value={platform.data?.parcelsPending ?? '—'} />
+          <StatBox icon="local_shipping" tone="teal" label="En transit" value={platform.data?.parcelsInTransit ?? '—'} />
+          <StatBox icon="task_alt" tone="green" label="Livrés aujourd’hui" value={platform.data?.parcelsDeliveredToday ?? '—'} />
+        </div>
+      </Panel>
+
       {/* Vue consolidée des SLA (support + super admin). Se masque si l'API
           ne renvoie pas encore d'agrégat — on ne fabrique jamais de métriques. */}
       <SlaCrossTierCard />

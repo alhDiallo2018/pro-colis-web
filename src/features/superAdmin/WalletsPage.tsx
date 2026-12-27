@@ -1,5 +1,7 @@
+import { useDebouncedValue } from '@/lib/useDebouncedValue'
+import { usePageState } from '@/lib/pageState'
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Avatar, Badge, Button, Input, Select, StatBox, Dialog, Toast } from '@/ds'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
@@ -219,20 +221,23 @@ function DebitDialog({ userId, open, onClose }: { userId: string; open: boolean;
 
 function WalletList() {
   const isMobile = useIsMobile()
-  const [search, setSearch] = useState('')
-  const [garage, setGarage] = useState('')
-  const [region, setRegion] = useState('')
-  const [status, setStatus] = useState('')
-  const [minBalance, setMinBalance] = useState('')
-  const [maxBalance, setMaxBalance] = useState('')
+  const [search, setSearch] = usePageState('search', '')
+  const term = useDebouncedValue(search.trim())
+  const [garage, setGarage] = usePageState('garage', '')
+  const [region, setRegion] = usePageState('region', '')
+  const [status, setStatus] = usePageState('status', '')
+  const [minBalance, setMinBalance] = usePageState('minBalance', '')
+  const [maxBalance, setMaxBalance] = usePageState('maxBalance', '')
 
+  const min = useDebouncedValue(minBalance)
+  const max = useDebouncedValue(maxBalance)
   const params: ListParams = {}
-  if (search) params.search = search
+  if (term) params.search = term
   if (status) params.status = status
   if (garage) params.garage = garage
   if (region) params.region = region
-  if (minBalance) params.minBalance = Number(minBalance)
-  if (maxBalance) params.maxBalance = Number(maxBalance)
+  if (min) params.minBalance = Number(min)
+  if (max) params.maxBalance = Number(max)
 
   const query = useWallets(params)
   const wallets = query.data?.wallets ?? []
@@ -389,6 +394,7 @@ function WalletRow({ wallet: w }: { wallet: Wallet }) {
   if (isMobile) {
     return (
       <Link
+        state={{ fromWalletList: true }}
         to={`/admin/finance/wallets?userId=${encodeURIComponent(w.id)}`}
         style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '13px 16px', borderBottom: '1px solid var(--slate-100)', cursor: 'pointer', textDecoration: 'none', color: 'inherit' }}
       >
@@ -420,6 +426,7 @@ function WalletRow({ wallet: w }: { wallet: Wallet }) {
 
   return (
     <Link
+      state={{ fromWalletList: true }}
       to={`/admin/finance/wallets?userId=${encodeURIComponent(w.id)}`}
       style={{ display: 'grid', gridTemplateColumns: WALLET_GRID, alignItems: 'center', padding: '12px 18px', borderBottom: '1px solid var(--slate-100)', cursor: 'pointer', textDecoration: 'none', color: 'inherit' }}
     >
@@ -652,10 +659,14 @@ function WalletDetail({ userId, onBack }: { userId: string; onBack: () => void }
 
 export function WalletsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { state } = useLocation()
   const selectedUserId = searchParams.get('userId') ?? undefined
 
   if (selectedUserId) {
-    return <WalletDetail userId={selectedUserId} onBack={() => setSearchParams({}, { replace: true })} />
+    // Un lien direct n'a pas nécessairement la liste dans son historique.
+    const back = () => state?.fromWalletList ? navigate(-1) : setSearchParams({}, { replace: true })
+    return <WalletDetail userId={selectedUserId} onBack={back} />
   }
 
   return <WalletList />

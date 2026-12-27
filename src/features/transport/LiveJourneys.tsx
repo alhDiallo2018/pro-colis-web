@@ -1,3 +1,4 @@
+import { usePageState } from '@/lib/pageState'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -24,8 +25,8 @@ interface Props { advertisementId?: string }
  */
 export function LiveJourneys({ advertisementId }: Props) {
   const navigate = useNavigate()
-  const [transitLine, setTransitLine] = useState<TransitLineSummary | null>(null)
-  const [direction, setDirection] = useState<TransitDirection | null>(null)
+  const [transitLine, setTransitLine] = usePageState<TransitLineSummary | null>('transitLine', null)
+  const [direction, setDirection] = usePageState<TransitDirection | null>('direction', null)
   const [now, setNow] = useState(Date.now())
 
   useEffect(() => {
@@ -86,7 +87,7 @@ function TransitLineLive({
     enabled: !mismatched,
   })
 
-  const ads = query.data?.advertisements ?? []
+  const ads = useMemo(() => query.data?.advertisements ?? [], [query.data])
   const points = useMemo(
     () => ads
       .filter((a) => a.live)

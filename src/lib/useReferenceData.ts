@@ -135,6 +135,11 @@ export function useAdminReferenceList<T extends ReferenceType>(
 }
 
 function invalidate(type: ReferenceType) {
+  if (type === 'document-types') {
+    // Une exigence ajoutée ou retirée change aussi la validation des dossiers.
+    queryClient.invalidateQueries({ queryKey: ['admin', 'identity'] })
+    queryClient.invalidateQueries({ queryKey: ['me', 'identity'] })
+  }
   queryClient.invalidateQueries({ queryKey: ['admin', 'reference', type] })
   queryClient.invalidateQueries({ queryKey: ['reference', type] })
 }

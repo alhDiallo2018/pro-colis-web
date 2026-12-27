@@ -31,6 +31,8 @@ const BASE_ITEMS = [
     icon: "local_shipping",
     to: "/support-admin/chauffeurs",
   },
+  { label: "Clés API partenaires", icon: "vpn_key", to: "/support-admin/api-keys" },
+  { label: "Documents chauffeurs", icon: "fact_check", to: "/support-admin/verifications" },
   { label: "Utilisateurs", icon: "group", to: "/support-admin/users" },
 ];
 
@@ -100,7 +102,11 @@ const STATS_ITEM = {
 };
 
 function navForRole(role: string | undefined): NavSection[] {
-  const sections: NavSection[] = [{ items: BASE_ITEMS }];
+  const items = [...BASE_ITEMS];
+  if (role === "support" || role === "super_admin") {
+    items.push({ label: "Déclarations espèces", icon: "payments", to: "/support-admin/especes" });
+  }
+  const sections: NavSection[] = [{ items }];
   if (role && MODERATION_ROLES.includes(role)) {
     sections.push({
       heading: "Modération",

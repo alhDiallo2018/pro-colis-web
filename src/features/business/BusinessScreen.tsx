@@ -5,7 +5,8 @@ import { Button, Card, Input, Toast } from '@/ds'
 import { useAuthStore } from '@/store/auth'
 import { api } from '@/lib/api/client'
 import { formatFcfa } from '@/lib/format'
-import { useBusinessProfile, type Profile } from './profile'
+import { MembershipCard } from './Membership'
+import { hasProfessional, useBusinessProfile, type ProfileResponse, type Profile } from './profile'
 import './business.css'
 
 interface Stats {
@@ -32,7 +33,9 @@ export default function BusinessScreen() {
       <h1>{profile?.companyName ?? 'Passer à un compte professionnel'}</h1>
       {!profile && <p>Conservez vos colis et vos coordonnées. Vous pourrez importer plusieurs envois, organiser des lots, télécharger vos relevés et connecter votre boutique.</p>}
     </header>
-    {profile?.status === 'approved' ? <Dashboard owner={profile.userId} /> :
+    {query.data.membership && <MembershipCard membership={query.data.membership} approved={profile?.status === 'approved'} />}
+    {profile?.status === 'approved' ? (hasProfessional(query.data) ? <Dashboard owner={profile.userId} /> :
+      !query.data.membership && <Button onClick={() => query.refetch()}>Revérifier mon accès</Button>) :
       profile?.status === 'pending' ? <Card><div className="business-stack">
         <h2>Demande en cours d’examen</h2>
         <p>Demande envoyée le {new Date(profile.submittedAt).toLocaleDateString('fr-FR')}. Vous recevrez une notification après examen. Vos envois habituels restent accessibles.</p>
@@ -51,10 +54,10 @@ function Application({ previous, manual }: { previous?: Profile | null; manual: 
   const [registrationNumber, registration] = useState(previous?.registrationNumber ?? '')
   const submit = useMutation({
     networkMode: 'always',
-    mutationFn: async () => (await api.post<{ profile: Profile }>('/business-shipper/profile',
-      { companyName, contactEmail, address, registrationNumber })).data.profile,
-    onSuccess: profile => {
-      qc.setQueryData(['business-profile', user?.id], { profile, requireApproval: manual })
+    mutationFn: async () => (await api.post<ProfileResponse>('/business-shipper/profile',
+      { companyName, contactEmail, address, registrationNumber })).data,
+    onSuccess: data => {
+      qc.setQueryData(['business-profile', user?.id], data)
       void qc.invalidateQueries({ queryKey: ['business-profile'] })
     },
   })
@@ -67,10 +70,10 @@ function Application({ previous, manual }: { previous?: Profile | null; manual: 
       <Input label="Adresse de l’entreprise" required minLength={4} maxLength={300} value={address} onChange={e => location(e.target.value)} />
       <Input label="NINEA ou registre de commerce (facultatif)" maxLength={80} value={registrationNumber} onChange={e => registration(e.target.value)} />
     </div>
-    <p>{manual ? 'Un administrateur examinera votre demande.' : 'Votre espace professionnel sera activé dès l’envoi.'}</p>
+    <p>{manual ? 'Un administrateur examinera votre demande.' : 'Votre dossier sera validé dès l’envoi.'}</p>
     {submit.error && <Toast tone="error" message={submit.error.message} />}
     <div><Button type="submit" icon="business" disabled={submit.isPending} loading={submit.isPending}>
-      {manual ? 'Envoyer ma demande' : 'Activer mon compte professionnel'}
+      {manual ? 'Envoyer ma demande' : 'Valider mon dossier'}
     </Button></div>
   </form></Card>
 }

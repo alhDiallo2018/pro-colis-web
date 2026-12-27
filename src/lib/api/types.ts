@@ -21,7 +21,7 @@ export function isSupportRole(role: Role | undefined | null): boolean {
 }
 export type UserStatus = 'active' | 'suspended' | 'deleted'
 export type DriverStatus = 'available' | 'busy' | 'offline'
-export type PaymentMethod = 'wave' | 'freemMoney' | 'orange_money' | 'card' | 'cash'
+export type PaymentMethod = 'paydunya' | 'wave' | 'freemMoney' | 'orange_money' | 'card' | 'cash'
 export type PaymentChannel = 'cash' | 'platform'
 export type CashCollectionPoint = 'sender_pickup' | 'receiver_delivery'
 
@@ -52,6 +52,9 @@ export interface User {
   city?: string | null
   region?: string | null
   gender?: string | null
+  garageId?: string | null
+  garageName?: string | null
+  garage?: { id: string; name: string } | null
   zoneId?: string | null
   zoneName?: string | null
   primaryZoneId?: string | null
@@ -218,6 +221,7 @@ export interface ParcelZoneRef {
 }
 
 export interface Parcel {
+  managedByPoint?: boolean
   id: string
   trackingNumber: string
   senderId?: string | null
@@ -235,6 +239,10 @@ export interface Parcel {
   height?: number | null
   type?: string | null
   status: ApiParcelStatus
+  departureGarageId?: string | null
+  departureGarageName?: string | null
+  arrivalGarageId?: string | null
+  arrivalGarageName?: string | null
   departureZoneId?: string | null
   departureZoneName?: string | null
   departureCity?: string | null
@@ -279,6 +287,7 @@ export interface Parcel {
   acceptedPaymentChannels?: PaymentChannel[]
   cashCollectionPoint?: CashCollectionPoint | null
   cashCollectedAmount?: number | null
+  cashCollectionOpen?: boolean
   cashCollectedAt?: string | null
   paymentPhoneNumber?: string | null
   paymentStatus?: string | null

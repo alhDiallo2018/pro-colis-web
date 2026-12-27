@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { usePageState } from '@/lib/pageState'
 import { useQuery } from '@tanstack/react-query'
 import { LineBadge, type TransitDirection, type TransitOperator, Button } from '@/ds'
 import { listTransitLines, type TransitLineSummary } from '@/lib/api/transit'
@@ -14,13 +15,16 @@ interface Props {
  * Le catalogue vient du seed DDD/AFTU côté serveur.
  */
 export function TransitLinePicker({ value, onChange }: Props) {
-  const [operator, setOperator] = useState<TransitOperator | null>(value?.operator ?? null)
-  const [search, setSearch] = useState('')
+  const [operator, setOperator] = usePageState<TransitOperator | null>('transitOperator', value?.operator ?? null)
+  const [search, setSearch] = usePageState('transitSearch', '')
 
   const lines = useQuery({
     queryKey: ['transit-lines', operator],
     queryFn: () => listTransitLines(operator ?? undefined),
-    enabled: !!operator,
+    // La ligne sélectionnée contient son libellé. Le catalogue ne sert que
+    // durant la sélection, jamais à chaque retour depuis un trajet.
+    enabled: !!operator && !value,
+    staleTime: 5 * 60_000,
   })
 
   const visibleLines = useMemo(() => {

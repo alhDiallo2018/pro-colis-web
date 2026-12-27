@@ -1,6 +1,6 @@
 import { api } from './client'
 
-export type PaydunyaPaymentType = 'parcel' | 'score' | 'wallet' | 'penalty_debt'
+export type PaydunyaPaymentType = 'parcel' | 'score' | 'wallet' | 'penalty_debt' | 'commission_debt'
 
 export interface PaydunyaPaymentResult {
   token: string

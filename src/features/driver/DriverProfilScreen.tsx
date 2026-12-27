@@ -167,14 +167,12 @@ export function DriverProfilScreen() {
             </h3>
             <p style={{ margin: 0, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
               {identityQ.data?.documents?.length
-                ? `${identityQ.data.documents.length} document(s) envoyé(s)${
-                    identityQ.data.identity?.updatedAt ? ` · dernier envoi le ${formatDate(identityQ.data.identity.updatedAt)}` : ''
-                  }`
-                : "Aucun document envoyé. Vos papiers sont requis pour recevoir des missions."}
+                ? `${identityQ.data.approvedCount} / ${identityQ.data.requiredCount} pièces obligatoires approuvées`
+                : 'Aucun document envoyé.'}
             </p>
-            {identityQ.data?.status === 'rejected' && identityQ.data.identity?.rejectionReason && (
+            {identityQ.data?.identity?.rejectionReason && (
               <p style={{ margin: '8px 0 0', fontSize: 'var(--fs-sm)', color: 'var(--red-500)' }}>
-                Motif du refus : {identityQ.data.identity.rejectionReason}
+                {identityQ.data.identity.label} · {identityQ.data.identity.rejectionReason}
               </p>
             )}
           </div>

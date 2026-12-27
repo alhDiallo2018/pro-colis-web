@@ -1,3 +1,4 @@
+import { garageName } from '@/features/staff/access'
 import { useState } from 'react'
 import { Card, StatBox } from '@/ds'
 import { useAuthStore } from '@/store/auth'
@@ -12,6 +13,7 @@ import { isSupportRole } from '@/lib/api/types'
 const PARCEL_STATUS_LABEL: Record<string, string> = {
   pending: 'En attente',
   free: 'Libre service',
+  proposal_sent: 'Propositions envoyées',
   negotiating: 'En négociation',
   confirmed: 'Confirmés',
   picked_up: 'Ramassés',
@@ -51,7 +53,7 @@ export function StaffProfilScreen() {
         onPhotoChange={setPhotoDataUrl}
         meta={[
           ...(isGarageAdmin
-            ? [{ icon: 'garage', label: 'Zone gérée', value: user.zoneName ?? '—' }]
+            ? [{ icon: 'garage', label: 'Zone gérée', value: garageName(user) ?? 'Non rattachée' }]
             : []),
           { icon: 'notifications', label: 'Notifications non lues', value: myStats.data?.unreadNotifications ?? '—' },
         ]}
@@ -61,7 +63,7 @@ export function StaffProfilScreen() {
       {isGarageAdmin && (garageStats.isSuccess || garageStats.isLoading) && (
         <Card padding="lg">
           <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-display)', fontSize: 'var(--fs-h3)', color: 'var(--text-strong)' }}>
-            Ma zone {user.zoneName ? `· ${user.zoneName}` : ''}
+            Ma zone {garageName(user) ? `· ${garageName(user)}` : ''}
           </h3>
           <p style={{ margin: '0 0 14px', fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
             Activité de la zone dont vous avez la charge.
