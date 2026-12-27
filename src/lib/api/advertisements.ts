@@ -32,6 +32,8 @@ export interface AdvertisementOffer {
 
 export interface Advertisement {
   itinerary?: Itinerary | null
+  /** Mots du serveur : ligne, opérateur (Tata, Dem Dikk…), véhicule et arrêts. */
+  searchText?: string
   transport?: {vehicleId:string; reference:string; type:string} | null
   id: string
   driverId: string

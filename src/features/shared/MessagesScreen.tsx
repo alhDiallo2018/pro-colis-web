@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Avatar, Badge, Icon } from '@/ds'
 import { Panel } from '@/components/Panel'
+import { QueryState } from '@/components/QueryState'
 import { NegotiationChat } from '@/components/NegotiationChat'
 import * as messagesApi from '@/lib/api/messages'
 import type { ConversationSummary } from '@/lib/api/messages'
@@ -89,7 +90,9 @@ export function MessagesScreen() {
           <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 16, color: 'var(--text-strong)' }}>Messages</div>
         </div>
         <div style={{ overflowY: 'auto', flex: 1 }}>
-          {threads.length === 0 ? (
+          {!threads.length && (conv.isLoading || conv.isError) ? (
+              <QueryState isLoading={conv.isLoading} isError={conv.isError} error={conv.error} onRetry={() => conv.refetch()}>{null}</QueryState>
+            ) : threads.length === 0 ? (
             <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
               <Icon name="forum" size={32} style={{ color: 'var(--text-faint)', marginBottom: 8 }} />
               <p>Aucune conversation pour le moment.</p>

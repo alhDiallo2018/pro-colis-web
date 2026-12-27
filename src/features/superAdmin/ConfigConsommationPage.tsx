@@ -364,6 +364,7 @@ const CONFIG_SCHEMA: ConfigSection[] = [
     keys: [
       { key: 'pricing.baseFee', label: 'Frais de base (FCFA)', type: 'number', defaultValue: 1000 },
       { key: 'pricing.pricePerKg', label: 'Prix par kg (FCFA)', type: 'number', defaultValue: 500 },
+      { key: 'pricing.pricePerKm', label: 'Prix par km (FCFA, 0 = distance ignorée)', type: 'number', defaultValue: 0 },
       { key: 'pricing.urgentFee', label: 'Frais urgence (FCFA)', type: 'number', defaultValue: 1000 },
       { key: 'pricing.insuranceFee', label: 'Frais assurance (FCFA)', type: 'number', defaultValue: 1000 },
     ],

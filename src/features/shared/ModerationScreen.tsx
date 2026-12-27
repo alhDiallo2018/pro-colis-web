@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar, Badge, Icon } from '@/ds'
 import { Panel } from '@/components/Panel'
+import { QueryState } from '@/components/QueryState'
 import * as messagesApi from '@/lib/api/messages'
 import type { ModerationConversation, ModerationMessage } from '@/lib/api/messages'
 import { useIsMobile } from '@/lib/useMediaQuery'
@@ -171,6 +172,8 @@ export function ModerationScreen() {
           <div style={{ overflowY: 'auto', flex: 1 }}>
             {conversationsQuery.isLoading ? (
               <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>Chargement...</div>
+            ) : !conversations.length && conversationsQuery.isError ? (
+              <QueryState isLoading={conversationsQuery.isLoading} isError={conversationsQuery.isError} error={conversationsQuery.error} onRetry={() => conversationsQuery.refetch()}>{null}</QueryState>
             ) : conversations.length === 0 ? (
               <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
                 <Icon name="forum" size={32} style={{ color: 'var(--text-faint)', marginBottom: 8 }} />
@@ -243,7 +246,9 @@ export function ModerationScreen() {
               <div style={{ flex: 1, overflowY: 'auto', padding: '0 4px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {threadQuery.isLoading ? (
                   <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 40 }}>Chargement des messages...</div>
-                ) : messages.length === 0 ? (
+                ) : !messages.length && threadQuery.isError ? (
+              <QueryState isLoading={threadQuery.isLoading} isError={threadQuery.isError} error={threadQuery.error} onRetry={() => threadQuery.refetch()}>{null}</QueryState>
+            ) : messages.length === 0 ? (
                   <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 40 }}>Aucun message dans cette conversation.</div>
                 ) : (
                   messages.map((m) => {

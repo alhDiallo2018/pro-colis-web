@@ -33,7 +33,7 @@ export function ClientAnnoncesScreen() {
     const q = search.trim().toLowerCase()
     if (!q) return inZone
     return inZone.filter((a) =>
-      [a.itinerary?.lineNumber,...(a.itinerary?.stops.map(s=>s.name)??[]), locationLabel(a, 'departure'), locationLabel(a, 'arrival'), a.departureCity, a.arrivalCity, a.driver?.fullName, a.driverName, a.description].some(
+      [a.itinerary?.lineNumber,...(a.itinerary?.stops.map(s=>s.name)??[]), locationLabel(a, 'departure'), locationLabel(a, 'arrival'), a.departureCity, a.arrivalCity, a.driver?.fullName, a.driverName, a.description, a.searchText].some(
         (v) => v && String(v).toLowerCase().includes(q),
       ),
     )

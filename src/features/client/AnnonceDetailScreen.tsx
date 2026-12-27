@@ -48,12 +48,6 @@ export function AnnonceDetailScreen() {
                 <p className="cm-driver-hero-name">{driverName}</p>
                 <p className="cm-driver-hero-sub">
                   {ad.driver?.zoneName ?? ad.driver?.city ?? 'Indépendant'}
-                  {ad.driver?.phone && (
-                    <>
-                      {' · '}
-                      <span style={{ fontFamily: 'var(--font-mono)' }}>{ad.driver.phone}</span>
-                    </>
-                  )}
                 </p>
               </div>
               {ad.driver?.rating != null && (

@@ -117,9 +117,14 @@ export interface UpdateSchedulePayload {
   notes?: string | null
 }
 
+// L'API pose les champs à la racine de la réponse. L'ancien format, sous
+// `data`, reste accepté, comme dans l'app mobile.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const unwrap = (body: any): any => body?.data ?? body ?? {}
+
 export async function getOverview(): Promise<ShuttleOverview> {
   const { data } = await api.get('/shuttle-operator/overview')
-  const d = (data?.data ?? {}) as Partial<ShuttleOverview>
+  const d = unwrap(data) as Partial<ShuttleOverview>
   return {
     lineCount: d.lineCount ?? 0,
     vehicleCount: d.vehicleCount ?? 0,
@@ -131,15 +136,15 @@ export async function getOverview(): Promise<ShuttleOverview> {
 
 export async function listLines(): Promise<ShuttleLine[]> {
   const { data } = await api.get('/shuttle-operator/lines')
-  return data?.data?.lines ?? []
+  return unwrap(data).lines ?? []
 }
 export async function createLine(payload: CreateLinePayload): Promise<ShuttleLine> {
   const { data } = await api.post('/shuttle-operator/lines', payload)
-  return data.data.line
+  return unwrap(data).line
 }
 export async function updateLine(lineId: string, payload: UpdateLinePayload): Promise<ShuttleLine> {
   const { data } = await api.patch(`/shuttle-operator/lines/${lineId}`, payload)
-  return data.data.line
+  return unwrap(data).line
 }
 export async function deleteLine(lineId: string): Promise<void> {
   await api.delete(`/shuttle-operator/lines/${lineId}`)
@@ -147,15 +152,15 @@ export async function deleteLine(lineId: string): Promise<void> {
 
 export async function listVehicles(): Promise<ShuttleVehicle[]> {
   const { data } = await api.get('/shuttle-operator/vehicles')
-  return data?.data?.vehicles ?? []
+  return unwrap(data).vehicles ?? []
 }
 export async function createVehicle(payload: CreateVehiclePayload): Promise<ShuttleVehicle> {
   const { data } = await api.post('/shuttle-operator/vehicles', payload)
-  return data.data.vehicle
+  return unwrap(data).vehicle
 }
 export async function updateVehicle(vehicleId: string, payload: UpdateVehiclePayload): Promise<ShuttleVehicle> {
   const { data } = await api.patch(`/shuttle-operator/vehicles/${vehicleId}`, payload)
-  return data.data.vehicle
+  return unwrap(data).vehicle
 }
 export async function deleteVehicle(vehicleId: string): Promise<void> {
   await api.delete(`/shuttle-operator/vehicles/${vehicleId}`)
@@ -163,15 +168,15 @@ export async function deleteVehicle(vehicleId: string): Promise<void> {
 
 export async function listSchedules(): Promise<ShuttleSchedule[]> {
   const { data } = await api.get('/shuttle-operator/schedules')
-  return data?.data?.schedules ?? []
+  return unwrap(data).schedules ?? []
 }
 export async function createSchedule(payload: CreateSchedulePayload): Promise<ShuttleSchedule> {
   const { data } = await api.post('/shuttle-operator/schedules', payload)
-  return data.data.schedule
+  return unwrap(data).schedule
 }
 export async function updateSchedule(scheduleId: string, payload: UpdateSchedulePayload): Promise<ShuttleSchedule> {
   const { data } = await api.patch(`/shuttle-operator/schedules/${scheduleId}`, payload)
-  return data.data.schedule
+  return unwrap(data).schedule
 }
 export async function deleteSchedule(scheduleId: string): Promise<void> {
   await api.delete(`/shuttle-operator/schedules/${scheduleId}`)
@@ -225,7 +230,7 @@ export interface ShuttleLiveSnapshot {
 
 export async function getLive(): Promise<ShuttleLiveSnapshot> {
   const { data } = await api.get('/shuttle-operator/live')
-  const d = (data?.data ?? {}) as Partial<ShuttleLiveSnapshot>
+  const d = unwrap(data) as Partial<ShuttleLiveSnapshot>
   return {
     activeJourneys: d.activeJourneys ?? [],
     fleet: d.fleet ?? { available: 0, maintenance: 0, retired: 0 },

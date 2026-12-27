@@ -148,17 +148,10 @@ export function TripDetailScreen() {
               )}
             </div>
           </div>
-          {trip.driver?.phone && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <a href={`tel:${trip.driver.phone}`} style={{ textDecoration: 'none' }}>
-                <Button variant="secondary" size="sm" icon="call">Appeler</Button>
-              </a>
-              {!isOwnAd && trip.driverId && (
-                <Button size="sm" icon="forum" onClick={() => navigate('/client/messages')}>
-                  Message
-                </Button>
-              )}
-            </div>
+          {!isOwnAd && trip.driverId && (
+            <Button size="sm" icon="forum" onClick={() => navigate('/client/messages')}>
+              Message
+            </Button>
           )}
         </div>
       </Card>
@@ -236,11 +229,6 @@ export function TripDetailScreen() {
         </div>
         {!isOwnAd && (
           <>
-            {trip.driver?.phone && (
-              <a href={`tel:${trip.driver.phone}`} style={{ textDecoration: 'none' }}>
-                <Button variant="secondary" icon="call">Appeler</Button>
-              </a>
-            )}
             {trip.driverId && (
               <Button icon="forum" onClick={() => navigate('/client/messages')}>Contacter</Button>
             )}
