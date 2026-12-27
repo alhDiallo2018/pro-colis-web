@@ -100,6 +100,23 @@ export async function findReceivingDriver(parcelId: string, phone: string) {
   return data.driver
 }
 
+/** Fiche affichée pendant la saisie. Le serveur n'envoie que la fin du numéro. */
+export interface DriverSuggestion {
+  id: string
+  fullName: string
+  profilePhoto: string | null
+  vehicleType: string | null
+  driverStatus: 'available' | 'busy' | 'offline' | null
+  isVerified: boolean
+  phoneEnd: string
+}
+
+/** Début d'un nom ou d'un numéro (`q`), ou fiches à jour de chauffeurs connus (`ids`). */
+export async function searchReceivingDrivers(parcelId: string, query: { q: string } | { ids: string[] }) {
+  const { data } = await api.post<{ drivers: DriverSuggestion[] }>('/driver/handovers/search', { parcelId, ...query })
+  return data.drivers
+}
+
 export async function incomingHandovers() {
   return (await api.get<{ handovers: IncomingHandover[] }>('/driver/handovers/incoming')).data.handovers
 }
