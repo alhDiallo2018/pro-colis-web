@@ -88,3 +88,13 @@ www.{$DOMAIN} {
 		}
 	}
 }
+
+# SendProColis Marketing — Postiz
+marketing.{$DOMAIN} {
+        encode zstd gzip
+
+
+        handle {
+                reverse_proxy postiz:5000
+        }
+}

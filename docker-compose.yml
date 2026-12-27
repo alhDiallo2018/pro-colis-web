@@ -36,6 +36,7 @@ services:
     volumes:
       - caddy-data:/data      # certificats Let's Encrypt (à persister !)
       - caddy-config:/config
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
     networks:
       - default
       # Donne accès au receiver Faro (alloy:12347) et permet à Prometheus de
